@@ -17,6 +17,8 @@ Les choix de préparation, le découpage des données et le critère d’évalua
 
 ## Installation
 
+Testé avec **Python 3.11** (scikit-learn 1.9.1, pandas 3.1.1, numpy 2.4.6, XGBoost 3.2.0, LightGBM 4.7.0) et **Python 3.14** (pandas 3.1.0, numpy 2.5.4, XGBoost 3.4.1) : 256 tests réussis, modèle final rechargé avec des métriques identiques.
+
 ```bash
 pip install -r requirements.txt
 ```
