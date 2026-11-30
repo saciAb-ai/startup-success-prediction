@@ -450,6 +450,20 @@ def load_comparison(path: str | Path = COMPARISON_PATH) -> dict | None:
     return payload
 
 
+SIGNIFICANCE_PATH = PROJECT_ROOT / "reports" / "significance.json"
+
+
+def load_significance(path: str | Path = SIGNIFICANCE_PATH) -> dict | None:
+    """Contenu de ``reports/significance.json`` (src/compare_significance.py), ou None."""
+    try:
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict) or "final" not in payload or not isinstance(payload.get("models"), dict):
+        return None
+    return payload
+
+
 def model_results(path: str | Path = COMPARISON_PATH) -> tuple[pd.DataFrame, str | None] | None:
     """Tableau des modèles comparés (classés par F1 macro CV) et clé du meilleur.
 
