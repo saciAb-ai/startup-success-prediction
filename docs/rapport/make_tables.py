@@ -109,7 +109,8 @@ def main() -> None:
                      (f"{fr(r['median success'] / 1e6, 2)} / {fr(r['median failure'] / 1e6, 2)} M\\$" if column == "funding_total_usd"
                       else f"{fr(r['median success'], 0)} / {fr(r['median failure'], 0)}"), big(r["U statistic"], 1),
                      pvalue(r["p-value"]), fr(r["rank-biserial r"], 3), fr(r["P(success > failure)"], 3)])
-    write("mann_whitney", "Variable & $n$ succès / échecs & Médianes & $U$ & $p$ & $r$ & $P(S>F)$", rows, "lrrrrrr")
+    write("mann_whitney", "Variable & $n$ succès / échecs & Médianes & $U$ & $p$ & $r$ & $P(S>F)$ (ex æquo 1/2)", rows,
+          "lrrrrrr")
 
     # Holm
     write("holm", "Test & $p$ brute & $p$ ajustée (Holm) & Rejet à 5 \\%",
