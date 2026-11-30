@@ -17,7 +17,7 @@ Les choix de préparation, le découpage des données et le critère d’évalua
 
 ## Installation
 
-Testé avec **Python 3.11** (scikit-learn 1.9.1, pandas 3.1.1, numpy 2.4.6, XGBoost 3.2.0, LightGBM 4.7.0) et **Python 3.14** (pandas 3.1.0, numpy 2.5.4, XGBoost 3.4.1) : 267 tests réussis, modèle final rechargé avec des métriques identiques.
+Testé avec **Python 3.11** (scikit-learn 1.9.1, pandas 3.1.1, numpy 2.4.6, XGBoost 3.2.0, LightGBM 4.7.0) et **Python 3.14** (pandas 3.1.0, numpy 2.5.4, XGBoost 3.4.1) : **267 tests réussis** avec les dépendances complètes, modèle final rechargé avec des métriques identiques. Sans XGBoost/LightGBM, 264 tests sont collectés (les 3 tests de `tests/test_train_stacking.py` sont sautés). Les versions qui ont produit `models/final_pipeline.joblib` sont épinglées dans `requirements.txt`.
 
 ```bash
 pip install -r requirements.txt
@@ -54,7 +54,7 @@ streamlit run src/app.py
 
 ## Résultats et modèle final
 
-Onze modèles ont été entraînés avec le même protocole (mêmes données, mêmes 6 variables, découpage 80/20 stratifié, graine 42, `GridSearchCV` 5 folds sur le train) et rejoués dans le même environnement. Le modèle final est choisi selon le critère fixé à l'avance : le **F1 macro en validation croisée**.
+Onze modèles ont été entraînés avec le même protocole (mêmes données, mêmes 6 variables, découpage 80/20 stratifié, graine 42, `GridSearchCV` 5 folds sur le train) et rejoués dans le même environnement. Le modèle final est choisi selon le critère fixé à l'avance : le **F1 macro en validation croisée**. La liste des candidats, elle, a été élargie en cours de projet (XGBoost/AdaBoost, puis LightGBM/ElasticNet/Stacking) ; le critère de classement n'a pas changé.
 
 | Modèle | F1 macro CV | F1 macro test | ROC-AUC test |
 |---|---:|---:|---:|
@@ -70,7 +70,7 @@ Onze modèles ont été entraînés avec le même protocole (mêmes données, m�
 | Naive Bayes gaussien | 0,6496 | 0,6372 | 0,6756 |
 | Zero-R (plancher) | — | 0,3468 | 0,5000 |
 
-Le Stacking reste premier avec trois autres découpages des folds (0,7033 ± 0,0008) et a le meilleur ROC-AUC. Les tests de significativité (t-test corrigé de Nadeau-Bengio, McNemar, intervalles de confiance par bootstrap : [`reports/significance.md`](reports/significance.md)) montrent qu'**aucun écart avec les quatre suivants n'est significatif** : la décision applique la règle fixée à l'avance. Le modèle est bien calibré (Brier 0,189) et la courbe d'apprentissage plafonne vers 0,70. Ajouter toute la liste des catégories (et pas seulement la première) n'apporte qu'un gain non significatif ([`reports/experiment_categories.md`](reports/experiment_categories.md)) : le plafond vient des données disponibles à la création. Justification complète : [`docs/final_model_decision.md`](docs/final_model_decision.md) ; analyse détaillée : [`notebooks/03_modeling_evaluation.ipynb`](notebooks/03_modeling_evaluation.ipynb) et rapport [`docs/Rapport_Projet.pdf`](docs/Rapport_Projet.pdf).
+Le Stacking reste premier avec trois autres découpages des folds (0,7033 ± 0,0008) et a le meilleur ROC-AUC. Les tests de significativité (t-test corrigé de Nadeau-Bengio, McNemar, intervalles de confiance par bootstrap : [`reports/significance.md`](reports/significance.md)) montrent qu'**aucun écart avec les quatre suivants n'est significatif** : la décision applique le critère fixé à l'avance. Le modèle est bien calibré (Brier 0,189) et la courbe d'apprentissage plafonne vers 0,70. Ajouter toute la liste des catégories (et pas seulement la première) n'apporte qu'un gain non significatif ([`reports/experiment_categories.md`](reports/experiment_categories.md)) : le plafond vient des données disponibles à la création. Justification complète : [`docs/final_model_decision.md`](docs/final_model_decision.md) ; analyse détaillée : [`notebooks/03_modeling_evaluation.ipynb`](notebooks/03_modeling_evaluation.ipynb) et rapport [`docs/Rapport_Projet.pdf`](docs/Rapport_Projet.pdf).
 
 Le pipeline final est versionné dans `models/final_pipeline.joblib` (≈ 5,9 Mo, scikit-learn 1.9.1, LightGBM 4.7.0) : l'application fonctionne dès le clonage. Pour le régénérer (par exemple avec d'autres versions de bibliothèques) :
 
@@ -140,7 +140,7 @@ Chaque membre est désigné par son **code étudiant officiel** (anonymat demand
 | CS23 | Modèles classiques et ensemblistes | Zero-R, KNN, arbre de décision, Naive Bayes (`train_classical.py`), XGBoost et AdaBoost (`train_ensemble.py`) |
 | RSD16 | Modèles avancés | Random Forest et SVM (`train_advanced.py`), comparaison (`compare_models.py`), export du pipeline (`export_final_model.py`) |
 | CS30 | EDA, tests statistiques, rapport | notebook `01_eda.ipynb`, chi-deux, Mann-Whitney, Holm, `docs/handoff_eda.md`, rapport scientifique |
-| RSD17 | Application Streamlit | dashboard EDA (7 onglets dont les tests statistiques), page d'analyse de profil, intégration du modèle final |
+| RSD17 | Application Streamlit | dashboard EDA (9 onglets dont les tests statistiques), page d'analyse de profil, intégration du modèle final |
 
 ## Documentation
 

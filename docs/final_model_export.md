@@ -151,7 +151,7 @@ C'est une **décision d'équipe**, pas une décision technique :
 Dans les deux cas, le fichier doit être produit avec la **même version de
 scikit-learn** que l'application.
 
-**Décision (2026-11-30, accord du chef d'équipe IASD23) : le modèle final Stacking
+**Décision d'équipe (2026-11-30) : le modèle final Stacking
 (`models/final_pipeline.joblib`, ≈ 5,9 Mo) et ses métadonnées sont versionnés**,
 pour que l'application fonctionne dès le clonage. Commande de régénération :
 `python src/export_final_model.py --model stacking --final`.
