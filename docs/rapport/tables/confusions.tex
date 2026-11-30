@@ -1,0 +1,17 @@
+\begin{tabular}{lrrrrrr}
+\toprule
+Modèle & VN & FP & FN & VP & FP (\%) & FN (\%) \\
+\midrule
+Stacking (RF + LightGBM + ElasticNet) & 758 & 474 & 300 & 1\,094 & 18,1 \% & 11,4 \% \\
+LightGBM & 752 & 480 & 316 & 1\,078 & 18,3 \% & 12,0 \% \\
+XGBoost & 753 & 479 & 297 & 1\,097 & 18,2 \% & 11,3 \% \\
+Reg. logistique ElasticNet & 716 & 516 & 263 & 1\,131 & 19,6 \% & 10,0 \% \\
+SVM & 779 & 453 & 322 & 1\,072 & 17,3 \% & 12,3 \% \\
+Random Forest & 797 & 435 & 350 & 1\,044 & 16,6 \% & 13,3 \% \\
+AdaBoost & 657 & 575 & 235 & 1\,159 & 21,9 \% & 8,9 \% \\
+Decision Tree & 766 & 466 & 346 & 1\,048 & 17,7 \% & 13,2 \% \\
+KNN & 670 & 562 & 274 & 1\,120 & 21,4 \% & 10,4 \% \\
+Gaussian Naive Bayes & 781 & 451 & 500 & 894 & 17,2 \% & 19,0 \% \\
+Zero-R & 0 & 1\,232 & 0 & 1\,394 & 46,9 \% & 0,0 \% \\
+\bottomrule
+\end{tabular}

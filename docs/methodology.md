@@ -104,7 +104,7 @@ Pour chaque test : définir H0/H1, justifier le choix, fournir statistique et p-
 | `notebooks/` | EDA, prétraitement, entraînement et évaluation reproductibles |
 | `src/` | Code de prétraitement, modèles et application Streamlit |
 | Application locale | Dashboard EDA à six fonctions + formulaire de prédiction avec score/confiance |
-| `docs/Rapport_MiniProject.pdf` | Problématique, méthodes, tests, résultats et limites |
+| `docs/Rapport_Projet.pdf` | Problématique, méthodes, tests, résultats et limites (rapport LaTeX, 15 à 30 pages) |
 | `README.md` | Objectifs, dataset, installation locale, rôles et résultats |
 | GitHub public | Historique de commits personnels réguliers et arborescence demandée |
 

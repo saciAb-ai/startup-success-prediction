@@ -1,0 +1,17 @@
+\begin{tabular}{lp{10cm}}
+\toprule
+Modèle & Hyperparamètres retenus (GridSearchCV, train) \\
+\midrule
+Stacking (RF + LightGBM + ElasticNet) & \footnotesize RF, LightGBM et ElasticNet ci-dessus ; méta-modèle : régression logistique \\
+LightGBM & \footnotesize learning\_rate=0.03, min\_child\_samples=50, n\_estimators=400, num\_leaves=31 \\
+XGBoost & \footnotesize colsample\_bytree=1.0, learning\_rate=0.05, max\_depth=6, n\_estimators=400, subsample=0.8 \\
+Reg. logistique ElasticNet & \footnotesize C=0.1, l1\_ratio=0.5 \\
+SVM & \footnotesize C=1.0, gamma=scale, kernel=rbf \\
+Random Forest & \footnotesize max\_depth=None, min\_samples\_leaf=2, n\_estimators=200 \\
+AdaBoost & \footnotesize estimator\_\_max\_depth=3, learning\_rate=0.5, n\_estimators=200 \\
+Decision Tree & \footnotesize class\_weight=balanced, criterion=gini, max\_depth=20, min\_samples\_leaf=10, min\_samples\_split=2 \\
+KNN & \footnotesize n\_neighbors=51, weights=uniform \\
+Gaussian Naive Bayes & \footnotesize var\_smoothing=1e-05 \\
+Zero-R & \footnotesize aucun \\
+\bottomrule
+\end{tabular}
