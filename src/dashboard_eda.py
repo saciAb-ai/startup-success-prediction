@@ -17,9 +17,12 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 import app_data
+import app_hypothesis
 import app_inference
 import app_insights
 import app_outcomes
+import app_quality
+import app_survival
 import features
 import ui
 
@@ -52,12 +55,14 @@ SHORT_ISSUES = {
 }
 TABS = (
     ":material/dashboard: Vue d'ensemble",
+    ":material/verified: Qualité des données",
     ":material/rule: Valeurs manquantes",
     ":material/bar_chart: Distributions",
     ":material/category: Catégories",
     ":material/hub: Corrélations",
     ":material/public: Géographie et tendances",
     ":material/science: Tests statistiques",
+    ":material/timeline: Survie (Kaplan-Meier)",
 )
 
 
@@ -248,6 +253,58 @@ def _overview(data: pd.DataFrame) -> None:
                 )
             },
         )
+
+
+def _quality(data: pd.DataFrame) -> None:
+    """Contrôle qualité : doublons, types et formats, cohérence des dates."""
+    ui.note(
+        "Contrôle qualité de la sélection : doublons, types de chaque colonne, dates illisibles ou "
+        "incohérentes, valeurs impossibles. Les valeurs manquantes ont leur propre onglet. Rien n'est "
+        "supprimé ici : le tableau dit ce que la préparation corrige et ce qu'elle laisse."
+    )
+    st.markdown("##### Doublons")
+    duplicates = app_quality.duplicates_table(data)
+    st.dataframe(
+        duplicates.rename(columns={"contrôle": "Contrôle", "lignes_en_double": "Lignes en double", "lecture": "Lecture"}),
+        hide_index=True,
+        column_config={"part_%": st.column_config.NumberColumn("Part (%)", format="%.2f")},
+    )
+    st.caption(
+        "Aucune ligne n'est entièrement dupliquée et chaque identifiant est unique : aucune suppression n'est "
+        "nécessaire. Les homonymes (même nom, site différent) sont des entreprises distinctes."
+    )
+
+    st.markdown("##### Contrôles des dates et des valeurs")
+    checks = pd.concat([app_quality.date_checks(data), app_quality.value_checks(data)], ignore_index=True)
+    figure = px.bar(
+        checks.assign(contrôle=checks["contrôle"]),
+        x="lignes",
+        y="contrôle",
+        orientation="h",
+        title="Anomalies détectées (nombre de lignes)",
+        labels={"lignes": "Lignes", "contrôle": ""},
+        color_discrete_sequence=[ui.FAILURE],
+    )
+    figure.update_yaxes(categoryorder="total ascending")
+    figure.update_traces(hovertemplate="%{y} : %{x} lignes<extra></extra>")
+    ui.chart(figure, key="eda_quality_chart", height=160 + 28 * len(checks), legend=False)
+    st.dataframe(
+        checks.rename(columns={"contrôle": "Contrôle", "lignes": "Lignes"}),
+        hide_index=True,
+        column_config={"part_%": st.column_config.NumberColumn("Part (%)", format="%.2f")},
+    )
+    st.caption(
+        "Les années de création hors [1900 ; 2026] ou illisibles deviennent manquantes (features.build_features). "
+        "Un premier financement antérieur à la création signale souvent une date de création approximative "
+        "(1er janvier par défaut) : les dates de financement ne sont de toute façon pas des entrées du modèle."
+    )
+
+    st.markdown("##### Types et formats")
+    st.dataframe(app_quality.types_table(data), hide_index=True)
+    st.caption(
+        "« Type stocké » : type après lecture et préparation. Les dates restent du texte dans le fichier ; seule "
+        "l'année de création, convertie en nombre, entre dans le modèle."
+    )
 
 
 def _missing_values(data: pd.DataFrame) -> None:
@@ -707,6 +764,7 @@ def _inference(data: pd.DataFrame) -> None:
     )
 
     _wilson_section(scope)
+    _complementary_tests(scope)
 
     with st.expander("Interprétation et limites", icon=":material/lightbulb:"):
         st.markdown(
@@ -762,6 +820,39 @@ def _inference(data: pd.DataFrame) -> None:
             ),
             hide_index=True,
         )
+
+
+def _complementary_tests(scope: pd.DataFrame) -> None:
+    """Shapiro-Wilk, Kruskal-Wallis, ANOVA et Levene (normalité et comparaison de trois issues)."""
+    st.markdown("##### 5. Tests complémentaires : normalité, Kruskal-Wallis et ANOVA")
+    st.markdown(
+        "**Shapiro-Wilk** (H0 : la variable suit une loi normale) vérifie s'il faut des tests non "
+        "paramétriques. **Kruskal-Wallis** (H0 : même distribution dans les trois issues brutes : IPO, "
+        "acquisition, fermeture) prolonge Mann-Whitney à trois groupes. L'**ANOVA** (H0 : même moyenne) en "
+        "est la version paramétrique ; **Levene** (H0 : variances égales) vérifie l'une de ses conditions."
+    )
+    try:
+        results = app_hypothesis.run_tests(scope)
+    except app_hypothesis.HypothesisError as error:
+        st.info(str(error))
+        return
+    if not results["shapiro"].empty:
+        st.dataframe(app_hypothesis.shapiro_display(results["shapiro"]), hide_index=True)
+        st.caption(
+            "Shapiro-Wilk est calculé sur 5 000 valeurs au plus (tirage aléatoire, graine 42). Sur de grands "
+            "échantillons, il rejette même de petits écarts à la normalité : l'asymétrie aide à juger leur ampleur."
+        )
+    group_table = app_hypothesis.group_tests_display(results)
+    if not group_table.empty:
+        st.dataframe(group_table, hide_index=True)
+    medians = app_hypothesis.medians_display(results)
+    if not medians.empty:
+        st.dataframe(medians, hide_index=True)
+    st.caption(
+        "Lecture : la normalité et l'égalité des variances étant rejetées, la conclusion repose sur Kruskal-Wallis ; "
+        "l'ANOVA est donnée pour comparaison. ε² et η² mesurent la part de variation expliquée par l'issue "
+        "(repères : 0,01 petit, 0,06 moyen, 0,14 grand). Le financement reste interdit en entrée du modèle."
+    )
 
 
 WILSON_CHOICES = {"Pays": "country_code", "Secteur principal": "primary_category"}
@@ -841,6 +932,87 @@ def _wilson_section(scope: pd.DataFrame) -> None:
     )
 
 
+SURVIVAL_COLORS = ("#D55E00", "#E69F00", "#56B4E9", "#0072B2")
+
+
+def _survival(frame: pd.DataFrame) -> None:
+    """Courbes de Kaplan-Meier par montant levé, test du log-rank."""
+    ui.note(
+        "Probabilité qu'une startup soit encore ouverte au bout de t années, selon le montant total levé "
+        "(quartiles). Contrairement au reste du dashboard, toutes les startups sont utilisées, y compris les "
+        "actives (operating) : elles sont « censurées », c'est-à-dire suivies jusqu'à la fin des données."
+    )
+    state = st.session_state
+    scope = app_data.apply_filters(
+        frame,
+        issues=sorted(set(frame["issue"])),
+        countries=state.get("eda_countries", []),
+        categories=state.get("eda_categories", []),
+        year_range=state.get("eda_years"),
+        include_unknown_year=state.get("eda_unknown_years", True),
+    )
+    data = app_survival.survival_frame(scope)
+    if data.empty or data["event"].sum() == 0 or data["group"].nunique() < 2:
+        st.info("Pas assez de startups avec une date de création, un montant levé et des fermetures dans cette sélection.")
+        return
+    curves = app_survival.group_curves(data)
+    figure = go.Figure()
+    for color, (group, curve) in zip(SURVIVAL_COLORS, curves.items()):
+        curve = curve.loc[curve["time"] <= 25]
+        figure.add_scatter(
+            x=list(curve["time"]) + list(curve["time"])[::-1],
+            y=list(100 * curve["ci_high"]) + list(100 * curve["ci_low"])[::-1],
+            fill="toself", line={"width": 0, "shape": "hv"}, fillcolor=color, opacity=0.15,
+            hoverinfo="skip", showlegend=False,
+        )
+        figure.add_scatter(
+            x=curve["time"], y=100 * curve["survival"], mode="lines", name=group,
+            line={"color": color, "width": 2.5, "shape": "hv"},
+            customdata=curve[["at_risk"]].to_numpy(),
+            hovertemplate=group + " : %{y:.1f} % encore ouvertes après %{x:.1f} ans"
+            "<br>%{customdata[0]} startups encore suivies<extra></extra>",
+        )
+    figure.update_layout(
+        title="Survie (encore ouvertes) selon le montant total levé — Kaplan-Meier, IC 95 %",
+        xaxis={"title": "Années depuis la création", "range": [0, 25]},
+        yaxis={"title": "Startups encore ouvertes (%)"},
+        legend={"title": "Montant levé"},
+    )
+    ui.chart(figure, key="eda_survival_chart", height=480)
+
+    table = app_survival.summary_table(data, curves)
+    st.dataframe(
+        pd.DataFrame(
+            {
+                "Montant levé": table["groupe"],
+                "Startups": [app_data.fmt_int(n) for n in table["startups"]],
+                "Fermetures": [app_data.fmt_int(n) for n in table["fermetures"]],
+                **{
+                    f"Ouvertes à {h} ans": [f"{app_inference.fr_fixed(v, 1)} %" for v in table[f"survie_{h}_ans_%"]]
+                    for h in (3, 5, 10)
+                },
+            }
+        ),
+        hide_index=True,
+    )
+    try:
+        test = app_survival.logrank_test(data["duration"], data["event"], data["group"])
+        st.markdown(
+            f"**Test du log-rank** (H0 : même courbe de survie dans tous les groupes) : "
+            f"χ² = {app_inference.fr_fixed(test['chi2'], 1)}, ddl = {test['ddl']}, "
+            f"p = {app_inference.format_p(test['p'])}."
+        )
+    except ValueError as error:
+        st.info(str(error))
+    st.caption(
+        "Lecture et limites : le fichier ne contient pas de date de fermeture ; une fermeture est datée par la "
+        "dernière levée de fonds (dernier signe d'activité), ce qui avance la date réelle. Les rachats et les "
+        "introductions en bourse sortent du suivi (censure). Le montant levé est connu après coup : c'est une "
+        "description, pas une variable du modèle, et une startup qui dure lève aussi plus de tours (lien dans les "
+        "deux sens). Aucune lecture causale."
+    )
+
+
 def _preview(data: pd.DataFrame) -> None:
     columns = [column for column in ("name", *features.FEATURE_COLUMNS, "status", "issue") if column in data.columns]
     with st.expander("Données filtrées", icon=":material/table_view:"):
@@ -867,7 +1039,17 @@ def render(frame: pd.DataFrame, source: str) -> None:
         return
     _kpis(frame, data)
     tabs = st.tabs(list(TABS))
-    sections = (_overview, _missing_values, _distributions, _categories, _correlations, _geography, _inference)
+    sections = (
+        _overview,
+        _quality,
+        _missing_values,
+        _distributions,
+        _categories,
+        _correlations,
+        _geography,
+        _inference,
+        lambda selection: _survival(frame),
+    )
     for tab, section in zip(tabs, sections):
         with tab:
             section(data)
