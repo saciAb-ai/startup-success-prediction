@@ -938,9 +938,18 @@ SURVIVAL_COLORS = ("#D55E00", "#E69F00", "#56B4E9", "#0072B2")
 def _survival(frame: pd.DataFrame) -> None:
     """Courbes de Kaplan-Meier par montant levé, test du log-rank."""
     ui.note(
-        "Probabilité qu'une startup soit encore ouverte au bout de t années, selon le montant total levé "
-        "(quartiles). Contrairement au reste du dashboard, toutes les startups sont utilisées, y compris les "
-        "actives (operating) : elles sont « censurées », c'est-à-dire suivies jusqu'à la fin des données."
+        "Probabilité qu'une startup soit encore ouverte au bout de t années, selon le montant levé. Contrairement "
+        "au reste du dashboard, toutes les issues sont utilisées, y compris les startups actives (operating) : elles "
+        "sont « censurées », c'est-à-dire suivies jusqu'à la fin des données."
+    )
+    basis = st.radio(
+        "Mesure du montant levé",
+        list(app_survival.BASES),
+        format_func=app_survival.BASES.get,
+        horizontal=True,
+        key="eda_survival_basis",
+        help="Le fichier ne donne pas le montant de chaque tour : la levée initiale n'est connue exactement que pour "
+        "les startups qui n'ont fait qu'un seul tour. Les deux autres mesures servent d'analyse de sensibilité.",
     )
     state = st.session_state
     scope = app_data.apply_filters(
@@ -951,7 +960,7 @@ def _survival(frame: pd.DataFrame) -> None:
         year_range=state.get("eda_years"),
         include_unknown_year=state.get("eda_unknown_years", True),
     )
-    data = app_survival.survival_frame(scope)
+    data = app_survival.by_basis(app_survival.survival_frame(scope), basis)
     if data.empty or data["event"].sum() == 0 or data["group"].nunique() < 2:
         st.info("Pas assez de startups avec une date de création, un montant levé et des fermetures dans cette sélection.")
         return
@@ -973,10 +982,10 @@ def _survival(frame: pd.DataFrame) -> None:
             "<br>%{customdata[0]} startups encore suivies<extra></extra>",
         )
     figure.update_layout(
-        title="Survie (encore ouvertes) selon le montant total levé — Kaplan-Meier, IC 95 %",
+        title=f"Survie (encore ouvertes) — {app_survival.BASES[basis].split(' (')[0].lower()} — Kaplan-Meier, IC 95 %",
         xaxis={"title": "Années depuis la création", "range": [0, 25]},
         yaxis={"title": "Startups encore ouvertes (%)"},
-        legend={"title": "Montant levé"},
+        legend={"title": ""},
     )
     ui.chart(figure, key="eda_survival_chart", height=480)
 
@@ -1005,6 +1014,7 @@ def _survival(frame: pd.DataFrame) -> None:
     except ValueError as error:
         st.info(str(error))
     st.caption(
+        f"{app_data.fmt_int(len(data))} startups, {app_data.fmt_int(int(data['event'].sum()))} fermetures. "
         "Lecture et limites : le fichier ne contient pas de date de fermeture ; une fermeture est datée par la "
         "dernière levée de fonds (dernier signe d'activité), ce qui avance la date réelle. Les rachats et les "
         "introductions en bourse sortent du suivi (censure). Le montant levé est connu après coup : c'est une "
