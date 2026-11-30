@@ -41,6 +41,8 @@ def test_eda_dashboard(dataset_csv, tmp_path, monkeypatch):
     assert not app.exception
     assert any("EDA" in title.value for title in app.title)
     assert any("Tests statistiques" in tab.label for tab in app.tabs)
+    assert any("Qualité des données" in tab.label for tab in app.tabs)
+    assert any("Survie" in tab.label for tab in app.tabs)
     assert any("Périmètre :" in caption.value for caption in app.caption)
     markdown = " ".join(element.value for element in app.markdown)
     assert "Manquants selon l'issue" in markdown
@@ -113,3 +115,21 @@ def test_about_page_shows_results_and_team(dataset_csv, tmp_path, monkeypatch):
     columns = [frame.value.columns.tolist() for frame in app.dataframe]
     assert ["Code étudiant", "Rôle"] in columns
     assert any("F1 macro (CV)" in cols for cols in columns)
+
+
+def test_eda_shows_complementary_hypothesis_tests(dataset_csv, tmp_path, monkeypatch):
+    monkeypatch.setenv("STARTUP_MODEL_PATH", str(tmp_path / "absent.joblib"))
+    app = _run_app()
+    assert not app.exception
+    markdown = " ".join(element.value for element in app.markdown)
+    assert "Kruskal-Wallis" in markdown and "Shapiro-Wilk" in markdown
+
+
+def test_models_page_benchmark_and_batch_template(dataset_csv, tmp_path, monkeypatch, dummy_pipeline):
+    model_file = tmp_path / "final_pipeline.joblib"
+    joblib.dump(dummy_pipeline, model_file)
+    monkeypatch.setenv("STARTUP_MODEL_PATH", str(model_file))
+    app = _run_app("Modèles et prédictions par lot")
+    assert not app.exception
+    assert any("Benchmark" in tab.label for tab in app.tabs)
+    assert any("F1 macro (CV)" in frame.value.columns.tolist() for frame in app.dataframe)
