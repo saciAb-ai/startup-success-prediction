@@ -18,6 +18,6 @@
     ]
   ],
   "f1_train": 0.7400342336966952,
-  "survival_rows": 40796,
-  "survival_events": 3012
+  "survival_rows": 21339,
+  "survival_events": 1963
 }
