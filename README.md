@@ -17,7 +17,7 @@ Les choix de préparation, le découpage des données et le critère d’évalua
 
 ## Installation
 
-Testé avec **Python 3.11** (scikit-learn 1.9.1, pandas 3.1.1, numpy 2.4.6, XGBoost 3.2.0, LightGBM 4.7.0) et **Python 3.14** (pandas 3.1.0, numpy 2.5.4, XGBoost 3.4.1) : **267 tests réussis** avec les dépendances complètes, modèle final rechargé avec des métriques identiques. Sans XGBoost/LightGBM, 264 tests sont collectés (les 3 tests de `tests/test_train_stacking.py` sont sautés). Les versions qui ont produit `models/final_pipeline.joblib` sont épinglées dans `requirements.txt`.
+Testé avec **Python 3.11** (scikit-learn 1.9.1, pandas 3.1.1, numpy 2.4.6, XGBoost 3.2.0, LightGBM 4.7.0) et **Python 3.14** (pandas 3.1.0, numpy 2.5.4, XGBoost 3.4.1) : **268 tests réussis** avec les dépendances complètes, modèle final rechargé avec des métriques identiques. Sans XGBoost/LightGBM, la suite compte 266 tests : 261 réussis et 5 sautés (module Stacking et tests d'export qui exigent ces bibliothèques). Les versions qui ont produit `models/final_pipeline.joblib` sont épinglées dans `requirements.txt`.
 
 ```bash
 pip install -r requirements.txt
@@ -102,7 +102,7 @@ Le contrat d'intégration est décrit dans [`docs/app_integration.md`](docs/app_
 ## Reproduire les résultats
 
 ```bash
-python -m pytest -q                                   # 267 tests
+python -m pytest -q                                   # 268 tests
 python src/train_classical.py                         # Zero-R, KNN, arbre, Naive Bayes
 python src/train_advanced.py --run --output reports/advanced_models_results.json
 python src/train_ensemble.py                          # XGBoost, AdaBoost
