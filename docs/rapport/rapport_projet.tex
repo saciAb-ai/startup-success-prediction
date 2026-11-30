@@ -30,7 +30,7 @@
 \captionsetup{font=small,labelfont=bf}
 \newcommand{\tablesrc}[1]{\adjustbox{max width=\linewidth}{\input{tables/#1.tex}}}
 \emergencystretch=2em
-\newcommand{\NbTests}{263}
+\newcommand{\NbTests}{267}
 
 \title{\textbf{Prédiction de l'issue des startups\\à partir de leurs caractéristiques initiales}\\[6pt]
 \large Mini-projet de Data Mining --- classification supervisée}
@@ -50,8 +50,8 @@ Kruskal-Wallis, ANOVA, Levene, correction de Holm, intervalles de Wilson, log-ra
 selon un protocole unique fixé à l'avance (découpage 80/20 stratifié, validation croisée à 5 plis sur le train,
 critère F1 macro). Le modèle final est un \textbf{méta-modèle Stacking} (Random Forest, LightGBM et régression
 logistique ElasticNet) : F1 macro 0,7071 en validation croisée, 0,7003 sur le test, ROC-AUC 0,7805. Une analyse de
-survie de Kaplan-Meier montre que les startups ayant levé davantage de fonds ferment moins souvent (log-rank
-$p\approx10^{-126}$). Le plafond d'environ 0,70 de F1 macro reflète le peu d'information contenue dans six variables
+survie de Kaplan-Meier montre que les startups ayant levé davantage de fonds dès leur premier tour ferment moins
+souvent (log-rank $p\approx10^{-38}$), conclusion stable avec le montant total ou par tour. Le plafond d'environ 0,70 de F1 macro reflète le peu d'information contenue dans six variables
 connues à la création : les cinq meilleurs modèles sont statistiquement équivalents (t-test corrigé de Nadeau-Bengio,
 McNemar, intervalles de confiance par bootstrap). L'ensemble est intégré dans une application Streamlit locale.
 \end{abstract}
@@ -356,7 +356,13 @@ introduite en bourse quitte le suivi à sa dernière levée (risque concurrent t
 décrit le risque de fermeture).
 \end{itemize}
 On obtient 40\,796 startups utilisables (date de création, montant levé et durée positive connus), dont 3\,012
-fermetures. Les groupes sont les quartiles du montant total levé.
+fermetures.
+
+\paragraph{Mesurer la levée \emph{initiale}.} Le fichier donne le montant \emph{total} levé et le nombre de tours,
+mais pas le montant de chaque tour. Pour les \textbf{21\,339 startups qui n'ont fait qu'un seul tour}, le montant total
+\emph{est} exactement la levée initiale : c'est l'analyse principale. Deux mesures servent d'analyse de sensibilité sur
+toutes les startups : le montant total, et le montant moyen par tour (total divisé par le nombre de tours). Les mêmes
+bornes (0,33~M\$, 2~M\$, 10~M\$, quartiles du montant total) sont utilisées partout, pour pouvoir comparer.
 
 \subsection{Méthode}
 L'estimateur de Kaplan-Meier vaut $\hat S(t) = \prod_{t_i \le t} (1 - d_i/n_i)$, où $d_i$ est le nombre de fermetures
@@ -369,17 +375,29 @@ statistique du log-rank identiques à $10^{-6}$ près.
 \subsection{Résultats}
 \begin{figure}[H]\centering
 \includegraphics[width=0.8\linewidth]{kaplan_meier}
-\caption{Courbes de Kaplan-Meier selon le montant total levé, avec IC à 95~\%.}\label{fig:km}
+\caption{Courbes de Kaplan-Meier selon la levée initiale (startups à un seul tour), avec IC à 95~\%.}\label{fig:km}
 \end{figure}
 
 \begin{table}[H]\centering\small
 \tablesrc{survie}
-\caption{Part estimée de startups encore ouvertes à 3, 5 et 10 ans.}\label{tab:survie}
+\caption{Part estimée de startups encore ouvertes à 3, 5 et 10 ans selon la levée initiale (startups à un seul
+tour).}\label{tab:survie}
 \end{table}
 
-\noindent Les courbes sont ordonnées et séparées dès les premières années : à 5 ans, 89,4~\% des startups du premier
-quartile sont encore ouvertes, contre 97,5~\% pour celles qui ont levé plus de 10~M\$. Le test du log-rank rejette
-l'égalité des courbes : \input{tables/logrank.tex}.
+\noindent Les courbes sont ordonnées et séparées dès les premières années : à 5 ans, 88,8~\% des startups dont la levée
+initiale est inférieure à 0,33~M\$ sont encore ouvertes, contre 96,0~\% pour celles qui ont levé plus de 10~M\$ dès le
+départ. Le test du log-rank rejette l'égalité des courbes : \input{tables/logrank.tex}.
+
+\begin{table}[H]\centering\small
+\tablesrc{survie_sensibilite}
+\caption{Sensibilité au choix de la mesure du montant levé : survie à 5 ans du premier (Q1) et du dernier (Q4)
+groupe, et test du log-rank.}\label{tab:survie_sensibilite}
+\end{table}
+
+\noindent La conclusion ne dépend pas de la mesure choisie (tableau~\ref{tab:survie_sensibilite}) : avec la levée
+initiale exacte, le montant total ou le montant moyen par tour, les startups qui lèvent davantage ferment moins, et
+l'écart entre les groupes extrêmes reste de 7 à 8 points de survie à 5 ans. L'application permet de choisir la mesure
+(onglet « Survie »).
 
 \paragraph{Limites.} La date de fermeture est approximée ; une startup qui dure lève aussi davantage de tours (le lien
 va dans les deux sens) ; le montant levé n'est connu qu'après coup, il ne peut donc pas servir de variable de
@@ -585,6 +603,24 @@ réduit. Davantage de startups améliorerait légèrement le modèle ; un gain i
 \caption{Courbe d'apprentissage du Stacking (F1 macro, validation croisée à 5 plis, $\pm$ écart-type).}\label{fig:apprentissage}
 \end{figure}
 
+\subsection{Peut-on dépasser le plafond de 0,70 ?}
+Le protocole n'utilise que la \emph{première} catégorie de \texttt{category\_list}, alors que la liste en contient
+souvent plusieurs (par exemple « Software|Analytics|Mobile »), toutes connues dès la création. Une expérience
+complémentaire (\texttt{src/experiment\_categories.py}) ajoute la liste complète, codée en indicateurs 0/1 (catégories
+vues au moins 30 fois, vocabulaire appris dans chaque pli sur le train du pli), avec le même modèle LightGBM, les mêmes
+plis et le même critère : seule l'entrée change.
+
+\begin{table}[H]\centering\small
+\tablesrc{experience_categories}
+\caption{Effet de la liste complète des catégories (même modèle, mêmes plis).}\label{tab:experience}
+\end{table}
+
+\noindent Le gain est faible : $+0{,}003$ de F1 macro en validation croisée, non significatif (t-test corrigé :
+$p = 0{,}71$), et $+0{,}01$ de ROC-AUC sur le test. Même une description plus fine du secteur n'apporte presque rien :
+le plafond vient du peu d'information contenu dans les caractéristiques connues à la création, pas d'un défaut de
+modélisation. Cette analyse est exploratoire : le modèle final n'est pas modifié, car le protocole (six variables) a été
+fixé avant les résultats. Elle indique une piste pour un travail futur.
+
 \subsection{Importance des variables}
 L'importance est mesurée par \textbf{permutation} sur le test : on mélange une variable et on mesure la baisse du
 ROC-AUC. Cette mesure s'applique à tout modèle, y compris au Stacking, et porte directement sur les six variables
@@ -658,6 +694,7 @@ python src/train_ensemble.py
 python src/train_stacking.py
 python src/compare_models.py
 python src/compare_significance.py
+python src/experiment_categories.py
 python src/export_final_model.py --model stacking --final
 streamlit run src/app.py
 \end{verbatim}

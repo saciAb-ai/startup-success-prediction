@@ -214,12 +214,31 @@ def main() -> None:
               rows, "lrrrrrr")
 
     # Kaplan-Meier
-    data = app_survival.survival_frame(frame)
+    full = app_survival.survival_frame(frame)
+    data = app_survival.by_basis(full, "initial")
     curves = app_survival.group_curves(data)
     summary = app_survival.summary_table(data, curves)
     write("survie", "Montant levé & Startups & Fermetures & 3 ans & 5 ans & 10 ans",
           [[tex(r["groupe"]), integer(r["startups"]), integer(r["fermetures"]),
             *(f"{fr(r[f'survie_{h}_ans_%'], 1)} \\%" for h in (3, 5, 10))] for _, r in summary.iterrows()], "lrrrrr")
+    rows = []
+    for basis, label in app_survival.BASES.items():
+        subset = app_survival.by_basis(full, basis)
+        table = app_survival.summary_table(subset, app_survival.group_curves(subset)).set_index("groupe")
+        test = app_survival.logrank_test(subset["duration"], subset["event"], subset["group"])
+        first, last = app_survival.FUNDING_GROUPS[0], app_survival.FUNDING_GROUPS[-1]
+        rows.append([tex(label), integer(len(subset)), integer(subset["event"].sum()),
+                     f"{fr(table.loc[first, 'survie_5_ans_%'], 1)} \\%", f"{fr(table.loc[last, 'survie_5_ans_%'], 1)} \\%",
+                     fr(test["chi2"], 1), pvalue(test["p"])])
+    write("survie_sensibilite", "Mesure du montant levé & Startups & Fermetures & Q1 à 5 ans & Q4 à 5 ans & $\\chi^2$ log-rank & $p$",
+          rows, "lrrrrrr")
+    experiment_path = ROOT / "reports" / "experiment_categories.json"
+    if experiment_path.is_file():
+        experiment = json.loads(experiment_path.read_text(encoding="utf-8"))
+        rows = [[label, fr(experiment[key]["cv_mean"]), fr(experiment[key]["test_f1_macro"]), fr(experiment[key]["test_roc_auc"])]
+                for key, label in (("protocole_6_variables", "Protocole (6 variables)"),
+                                   ("avec_toutes_les_categories", f"+ toutes les catégories ({experiment['avec_toutes_les_categories']['n_categories']} indicateurs)"))]
+        write("experience_categories", "Entrée du modèle (LightGBM) & F1 macro CV & F1 macro test & ROC-AUC test", rows, "lrrr")
     lr = app_survival.logrank_test(data["duration"], data["event"], data["group"])
     (OUT / "logrank.tex").write_text(f"$\\chi^2 = {fr(lr['chi2'], 1)}$, ddl $= {lr['ddl']}$, $p = $ {pvalue(lr['p'])}", encoding="utf-8")
 

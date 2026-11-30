@@ -207,7 +207,7 @@ def main() -> None:
     save(fig, "importance_final")
 
     # 13. Kaplan-Meier
-    data = app_survival.survival_frame(frame)
+    data = app_survival.by_basis(app_survival.survival_frame(frame), "initial")
     curves = app_survival.group_curves(data)
     fig, ax = plt.subplots(figsize=(5.5, 3.2))
     for color, (group, curve) in zip(("#D55E00", "#E69F00", "#56B4E9", "#0072B2"), curves.items()):
@@ -217,8 +217,8 @@ def main() -> None:
     ax.set_xlabel("Années depuis la création")
     ax.set_ylabel("Encore ouvertes (%)")
     ax.set_xlim(0, 25)
-    ax.legend(frameon=False, title="Montant total levé", fontsize=7)
-    ax.set_title("Kaplan-Meier : survie selon le montant levé (IC 95 %)")
+    ax.legend(frameon=False, title="Levée initiale", fontsize=7)
+    ax.set_title("Kaplan-Meier : survie selon la levée initiale (startups à un seul tour, IC 95 %)")
     save(fig, "kaplan_meier")
 
     # 14-15. Courbe d'apprentissage et calibration (src/compare_significance.py)
