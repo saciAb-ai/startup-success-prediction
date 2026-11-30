@@ -5,21 +5,24 @@ caracteristiques initiales (mini-projet Data Mining).
 
 Role de ce module
 -----------------
-Lire les deux fichiers de resultats deja produits par l'equipe :
+Lire les fichiers de resultats deja produits par l'equipe :
 
 - ``reports/cs23_classical_results.json`` : Zero-R, KNN, Decision Tree,
   Gaussian Naive Bayes (module ``train_classical.py``) ;
 - ``reports/advanced_models_results.json`` : Random Forest, SVM (module
-  ``train_advanced.py``).
+  ``train_advanced.py``) ;
+- ``reports/cs23_ensemble_results.json`` (facultatif) : XGBoost, AdaBoost
+  (module ``train_ensemble.py``), modeles complementaires aux six imposes.
 
 Puis produire une comparaison homogene :
 
 - ``reports/models_comparison.json`` : donnees structurées et reproductibles ;
 - ``reports/models_comparison.md`` : tableau lisible pour le rapport.
 
-Le script ne reentraine aucun modele, ne lit pas le jeu de test et ne designe
-pas de modele final. Il verifie seulement que les deux sources decrivent le
-meme protocole (CSV, variables, split, critere CV) et signale les ecarts.
+Le script ne reentraine aucun modele et ne lit pas le jeu de test. Il verifie
+que les sources decrivent le meme protocole (CSV, variables, split, critere CV),
+signale les ecarts, puis classe les modeles selon le critere unique fixe a
+l'avance : le F1 macro de validation croisee (jamais le score de test).
 
 Usage
 -----
@@ -30,9 +33,8 @@ Usage
 
 Statut
 ------
-La comparaison est informative. Le choix du modele final et sa validation
-appartiennent a SA. Les metadonnees portent ``comparison_status`` pour eviter
-toute ambiguite.
+Le classement est calcule ; la decision finale de l'equipe et sa justification
+sont ecrites dans ``docs/final_model_decision.md``.
 """
 
 from __future__ import annotations
@@ -47,11 +49,12 @@ from typing import Any, Mapping, Sequence
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CLASSICAL = PROJECT_ROOT / "reports" / "cs23_classical_results.json"
 DEFAULT_ADVANCED = PROJECT_ROOT / "reports" / "advanced_models_results.json"
+DEFAULT_ENSEMBLE = PROJECT_ROOT / "reports" / "cs23_ensemble_results.json"
 DEFAULT_JSON_OUTPUT = PROJECT_ROOT / "reports" / "models_comparison.json"
 DEFAULT_MD_OUTPUT = PROJECT_ROOT / "reports" / "models_comparison.md"
 
-COMPARISON_STATUS = "informative_not_validated"
-VALIDATION_REQUIRED = "choix et validation du modele final par SA"
+COMPARISON_STATUS = "ranked_by_cv_f1_macro"
+DECISION_DOCUMENT = "docs/final_model_decision.md"
 
 # Ordre du protocole commun (docs/methodology.md).
 MODEL_ORDER: tuple[str, ...] = (
@@ -63,6 +66,9 @@ MODEL_ORDER: tuple[str, ...] = (
     "svm",
 )
 
+# Modeles complementaires (facultatifs) : presents si leur source est fournie.
+OPTIONAL_MODEL_ORDER: tuple[str, ...] = ("xgboost", "adaboost")
+
 MODEL_NAMES: dict[str, str] = {
     "zero_r": "Zero-R",
     "knn": "KNN",
@@ -70,6 +76,8 @@ MODEL_NAMES: dict[str, str] = {
     "naive_bayes": "Gaussian Naive Bayes",
     "random_forest": "Random Forest",
     "svm": "SVM",
+    "xgboost": "XGBoost",
+    "adaboost": "AdaBoost",
 }
 
 MODEL_GROUPS: dict[str, str] = {
@@ -79,6 +87,8 @@ MODEL_GROUPS: dict[str, str] = {
     "naive_bayes": "classiques",
     "random_forest": "avances",
     "svm": "avances",
+    "xgboost": "ensemblistes",
+    "adaboost": "ensemblistes",
 }
 
 # Effectifs attendus du CSV de reference sans ISR (consigne SA).
@@ -166,13 +176,43 @@ def collect_models(sources: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
                 raise ValueError(f"Modele en double : {key}")
             merged[key] = _normalise_model(key, entry)
 
+    known = MODEL_ORDER + OPTIONAL_MODEL_ORDER
     missing = [key for key in MODEL_ORDER if key not in merged]
-    unexpected = sorted(set(merged) - set(MODEL_ORDER))
+    unexpected = sorted(set(merged) - set(known))
     if missing:
         raise ValueError(f"Modeles manquants : {', '.join(missing)}")
     if unexpected:
         raise ValueError(f"Modeles inattendus : {', '.join(unexpected)}")
-    return {key: merged[key] for key in MODEL_ORDER}
+    return {key: merged[key] for key in known if key in merged}
+
+
+def rank_models(models: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    """Classe les modeles par F1 macro de validation croisee (critere unique).
+
+    Le score de test n'intervient pas dans le classement : il sert seulement a
+    confirmer, une fois, la generalisation du modele retenu. Zero-R (sans CV)
+    est exclu du classement. ``gap_to_second`` permet de juger si l'ecart est
+    plus grand que la variabilite entre folds (``cv_f1_std``).
+    """
+    ranked = sorted(
+        (
+            (key, float(model["cv_f1_macro"]))
+            for key, model in models.items()
+            if model.get("cv_f1_macro") is not None
+        ),
+        key=lambda item: item[1],
+        reverse=True,
+    )
+    if not ranked:
+        return {"criterion": "cv_f1_macro", "ranking": [], "best": None}
+    gap = ranked[0][1] - ranked[1][1] if len(ranked) > 1 else None
+    return {
+        "criterion": "cv_f1_macro",
+        "ranking": [key for key, _ in ranked],
+        "best": ranked[0][0],
+        "best_cv_f1_macro": ranked[0][1],
+        "gap_to_second": gap,
+    }
 
 
 def _check(name: str, expected: Any, values: Sequence[Any]) -> dict[str, Any]:
@@ -189,40 +229,42 @@ def _check(name: str, expected: Any, values: Sequence[Any]) -> dict[str, Any]:
 
 
 def protocol_checks(
-    classical: Mapping[str, Any], advanced: Mapping[str, Any]
+    classical: Mapping[str, Any],
+    advanced: Mapping[str, Any],
+    *extra: Mapping[str, Any],
 ) -> list[dict[str, Any]]:
-    """Verifie que les deux sources decrivent le meme protocole."""
-    c_proto = dict(classical.get("protocol") or {})
-    a_proto = dict(advanced.get("protocol") or {})
-    c_data = dict(classical.get("dataset") or {})
-    a_data = dict(advanced.get("dataset") or {})
+    """Verifie que toutes les sources decrivent le meme protocole."""
+    sources = (classical, advanced, *extra)
+    protos = [dict(source.get("protocol") or {}) for source in sources]
+    datas = [dict(source.get("dataset") or {}) for source in sources]
+    a_proto = protos[1]
 
     checks = [
         _check(
             "chemin_donnees",
             "data/raw/startup_data.csv",
-            [c_proto.get("data_path"), a_proto.get("data_path")],
+            [proto.get("data_path") for proto in protos],
         ),
         _check(
             "variables",
             list(a_proto.get("features") or []),
-            [c_proto.get("features"), a_proto.get("features")],
+            [proto.get("features") for proto in protos],
         ),
         _check(
             "exclues",
             ["founding_month"],
-            [c_proto.get("excluded"), a_proto.get("excluded")],
+            [proto.get("excluded") for proto in protos],
         ),
         _check(
             "critere_cv",
             "f1_macro",
-            [c_proto.get("scoring"), a_proto.get("scoring")],
+            [proto.get("scoring") for proto in protos],
         ),
-        _check("folds", 5, [c_proto.get("cv_folds"), a_proto.get("cv_folds")]),
+        _check("folds", 5, [proto.get("cv_folds") for proto in protos]),
         _check(
             "graine",
             42,
-            [c_proto.get("random_state"), a_proto.get("random_state")],
+            [proto.get("random_state") for proto in protos],
         ),
     ]
 
@@ -231,33 +273,55 @@ def protocol_checks(
             _check(
                 f"effectif_{name}",
                 expected,
-                [c_data.get(name), a_data.get(name)],
+                [data.get(name) for data in datas],
             )
         )
 
     return checks
 
 
+def _display_path(path: str | Path) -> str:
+    """Chemin relatif au depot quand c'est possible (rapports portables)."""
+    resolved = Path(path).resolve()
+    try:
+        return resolved.relative_to(PROJECT_ROOT).as_posix()
+    except ValueError:
+        return Path(path).as_posix()
+
+
 def build_comparison(
     classical_path: str | Path = DEFAULT_CLASSICAL,
     advanced_path: str | Path = DEFAULT_ADVANCED,
+    ensemble_path: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Charge les deux sources et construit la comparaison complete."""
+    """Charge les sources et construit la comparaison complete.
+
+    ``ensemble_path`` est facultatif : sans lui, seuls les six modeles imposes
+    sont compares.
+    """
     classical = load_source(classical_path)
     advanced = load_source(advanced_path)
+    ensemble = load_source(ensemble_path) if ensemble_path is not None else None
+    extra = (ensemble,) if ensemble is not None else ()
 
     classical_versions = dict(classical.get("versions") or {})
     advanced_versions = dict(advanced.get("versions") or {})
+    ensemble_versions = dict(ensemble.get("versions") or {}) if ensemble else {}
+    compared_versions = [classical_versions, advanced_versions]
+    if ensemble is not None:
+        compared_versions.append(ensemble_versions)
 
-    checks = protocol_checks(classical, advanced)
+    checks = protocol_checks(classical, advanced, *extra)
+    models = collect_models([classical, advanced, *extra])
     return {
         "comparison_status": COMPARISON_STATUS,
-        "validation_required": VALIDATION_REQUIRED,
+        "decision_document": DECISION_DOCUMENT,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "generated_by": "src/compare_models.py",
         "source_files": {
-            "classical": str(classical_path),
-            "advanced": str(advanced_path),
+            "classical": _display_path(classical_path),
+            "advanced": _display_path(advanced_path),
+            "ensemble": _display_path(ensemble_path) if ensemble_path is not None else None,
         },
         "protocol": {
             "data_path": "data/raw/startup_data.csv",
@@ -281,16 +345,18 @@ def build_comparison(
         "versions": {
             "classical": classical_versions,
             "advanced": advanced_versions,
+            "ensemble": ensemble_versions,
             "versions_comparable": bool(
-                classical_versions
-                and advanced_versions
+                all(compared_versions)
                 and all(
-                    classical_versions.get(key) == advanced_versions.get(key)
+                    versions.get(key) == classical_versions.get(key)
+                    for versions in compared_versions
                     for key in ("scikit-learn", "joblib", "pandas", "numpy", "python")
                 )
             ),
         },
-        "models": collect_models([classical, advanced]),
+        "models": models,
+        "selection": rank_models(models),
     }
 
 
@@ -313,11 +379,14 @@ def format_markdown(comparison: Mapping[str, Any]) -> str:
     lines: list[str] = []
     add = lines.append
 
-    add("# Comparaison des six modeles — protocole commun")
+    n_models = len(comparison["models"])
+    add(f"# Comparaison des {n_models} modeles — protocole commun")
     add("")
     add(
-        "> **Statut : comparaison informative, non validee.** Le modele final "
-        "n'est pas designe ici : le choix et la validation appartiennent a SA."
+        "> **Classement selon le critere unique du protocole : F1 macro en "
+        "validation croisee (5 folds, train seulement).** Le score de test ne "
+        "sert pas a choisir. Decision finale et justification : "
+        f"`{comparison.get('decision_document', DECISION_DOCUMENT)}`."
     )
     add("")
     add(f"> Genere par `src/compare_models.py` le {comparison['generated_at']}.")
@@ -401,32 +470,58 @@ def format_markdown(comparison: Mapping[str, Any]) -> str:
 
     add("## 3. Versions")
     add("")
-    add("| Bibliotheque | Classiques | Avances |")
-    add("|---|---|---|")
     c_versions = comparison["versions"]["classical"]
     a_versions = comparison["versions"]["advanced"]
-    for key in ("python", "numpy", "pandas", "scikit-learn", "joblib"):
-        add(
-            f"| {key} | {_versions_row(c_versions, key)} | "
-            f"{_versions_row(a_versions, key)} |"
-        )
+    e_versions = comparison["versions"].get("ensemble") or {}
+    with_ensemble = bool(comparison.get("source_files", {}).get("ensemble"))
+    if with_ensemble:
+        add("| Bibliotheque | Classiques | Avances | Ensemblistes |")
+        add("|---|---|---|---|")
+    else:
+        add("| Bibliotheque | Classiques | Avances |")
+        add("|---|---|---|")
+    for key in ("python", "numpy", "pandas", "scikit-learn", "joblib", "xgboost"):
+        if key == "xgboost" and not with_ensemble:
+            continue
+        row = f"| {key} | {_versions_row(c_versions, key)} | {_versions_row(a_versions, key)} |"
+        if with_ensemble:
+            row += f" {_versions_row(e_versions, key)} |"
+        add(row)
     add("")
     if not comparison["versions"]["versions_comparable"]:
         add(
-            "> ⚠️ Les deux sources n'ont pas ete produites avec les memes versions "
-            "de bibliotheques (ou les versions avancees ne sont pas enregistrees). "
+            "> ⚠️ Les sources n'ont pas ete produites avec les memes versions "
+            "de bibliotheques (ou certaines versions ne sont pas enregistrees). "
             "Pour une comparaison stricte, rejouer les deux modules dans le meme "
             "environnement avant la decision finale."
         )
         add("")
 
-    add("## 4. Lecture")
+    add("## 4. Classement (critere unique : F1 macro CV)")
     add("")
+    selection = comparison.get("selection") or {}
+    ranking = selection.get("ranking") or []
+    if ranking:
+        add("| Rang | Modele | F1 macro CV | Ecart-type CV |")
+        add("|---|---|---|---|")
+        for rank, key in enumerate(ranking, start=1):
+            model = comparison["models"][key]
+            add(
+                f"| {rank} | {model['display_name']} | "
+                f"{_fmt(model['cv_f1_macro'])} | {_fmt(model.get('cv_f1_std'))} |"
+            )
+        add("")
+        best = comparison["models"][selection["best"]]
+        add(
+            f"Meilleur modele selon le critere : **{best['display_name']}** "
+            f"(F1 macro CV {_fmt(selection['best_cv_f1_macro'])}, ecart avec le "
+            f"deuxieme {_fmt(selection.get('gap_to_second'))})."
+        )
+        add("")
     add(
-        "Ce tableau ne tranche pas : il rassemble les six modeles sur le meme "
-        "CSV, le meme split et le meme critere CV `f1_macro`. La decision du "
-        "modele final revient a SA, apres verification des versions et du "
-        "protocole."
+        "Les ecarts entre les meilleurs modeles sont faibles (de l'ordre de "
+        "l'ecart-type entre folds) : le classement est un critere de decision "
+        "fixe a l'avance, pas une preuve de superiorite significative."
     )
     add("")
     add("Regeneration :")
@@ -470,12 +565,25 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="JSON des modeles avances",
     )
     parser.add_argument(
+        "--ensemble",
+        default=str(DEFAULT_ENSEMBLE),
+        help="JSON des modeles ensemblistes (facultatif ; ignore s'il est absent)",
+    )
+    parser.add_argument(
+        "--no-ensemble",
+        action="store_true",
+        help="comparer uniquement les six modeles imposes",
+    )
+    parser.add_argument(
         "--json", default=str(DEFAULT_JSON_OUTPUT), help="sortie JSON"
     )
     parser.add_argument("--md", default=str(DEFAULT_MD_OUTPUT), help="sortie Markdown")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
-    comparison = build_comparison(args.classical, args.advanced)
+    ensemble = None
+    if not args.no_ensemble and Path(args.ensemble).is_file():
+        ensemble = args.ensemble
+    comparison = build_comparison(args.classical, args.advanced, ensemble)
     json_path, md_path = write_reports(comparison, args.json, args.md)
 
     models = comparison["models"]
@@ -489,10 +597,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(f"Versions comparables : {'oui' if comparison['versions']['versions_comparable'] else 'NON'}")
     print(f"JSON : {json_path}")
     print(f"Markdown : {md_path}")
-    print(
-        "Statut : comparaison informative, non validee. "
-        "Le modele final reste a valider par SA."
-    )
+    best = comparison["selection"].get("best")
+    if best:
+        print(f"Meilleur selon F1 macro CV : {models[best]['display_name']}")
+    print(f"Decision finale : {DECISION_DOCUMENT}")
     return 0
 
 

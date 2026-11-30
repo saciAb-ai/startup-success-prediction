@@ -136,7 +136,7 @@ def test_build_comparison_contains_six_models_in_protocol_order(tmp_path: Path) 
     assert list(comparison["models"]) == list(cm.MODEL_ORDER)
     assert len(comparison["models"]) == 6
     assert comparison["comparison_status"] == cm.COMPARISON_STATUS
-    assert comparison["validation_required"] == cm.VALIDATION_REQUIRED
+    assert comparison["decision_document"] == cm.DECISION_DOCUMENT
     assert comparison["protocol_ok"] is True
 
 
@@ -176,17 +176,86 @@ def test_versions_are_not_comparable_without_advanced_versions(tmp_path: Path) -
     assert comparison["versions"]["classical"]["scikit-learn"] == "1.6.1"
 
 
-def test_format_markdown_states_it_is_not_validated(tmp_path: Path) -> None:
+def test_format_markdown_states_the_criterion_and_decision_document(tmp_path: Path) -> None:
     classical = _write(tmp_path / "classical.json", _classical_payload())
     advanced = _write(tmp_path / "advanced.json", _advanced_payload())
     comparison = cm.build_comparison(classical, advanced)
 
     markdown = cm.format_markdown(comparison)
 
-    assert "comparaison informative, non validee" in markdown
-    assert "Le modele final n'est pas designe" in markdown
-    for display_name in cm.MODEL_NAMES.values():
-        assert display_name in markdown
+    assert "Le score de test ne sert pas a choisir" in markdown
+    assert cm.DECISION_DOCUMENT in markdown
+    for key in cm.MODEL_ORDER:
+        assert cm.MODEL_NAMES[key] in markdown
+    assert "XGBoost" not in markdown
+
+
+def _ensemble_payload() -> dict:
+    payload = _classical_payload()
+    payload["models"] = {
+        "xgboost": {"best_params": {"max_depth": 3}, "cv_score": 0.71,
+                    "cv_std": 0.01, "test": _test_block(0.70)},
+        "adaboost": {"best_params": {"n_estimators": 200}, "cv_score": 0.69,
+                     "cv_std": 0.01, "test": _test_block(0.68)},
+    }
+    return payload
+
+
+def test_build_comparison_adds_optional_ensemble_models(tmp_path: Path) -> None:
+    classical = _write(tmp_path / "classical.json", _classical_payload())
+    advanced = _write(tmp_path / "advanced.json", _advanced_payload())
+    ensemble = _write(tmp_path / "ensemble.json", _ensemble_payload())
+
+    comparison = cm.build_comparison(classical, advanced, ensemble)
+
+    assert list(comparison["models"]) == list(cm.MODEL_ORDER + cm.OPTIONAL_MODEL_ORDER)
+    assert comparison["models"]["xgboost"]["group"] == "ensemblistes"
+    assert comparison["protocol_ok"] is True
+    assert "XGBoost" in cm.format_markdown(comparison)
+
+
+def test_ensemble_protocol_mismatch_is_flagged(tmp_path: Path) -> None:
+    payload = _ensemble_payload()
+    payload["protocol"]["random_state"] = 0
+    classical = _write(tmp_path / "classical.json", _classical_payload())
+    advanced = _write(tmp_path / "advanced.json", _advanced_payload())
+    ensemble = _write(tmp_path / "ensemble.json", payload)
+
+    comparison = cm.build_comparison(classical, advanced, ensemble)
+
+    failed = [check["name"] for check in comparison["protocol_checks"] if not check["ok"]]
+    assert failed == ["graine"]
+
+
+def test_rank_models_uses_cv_score_not_test_score(tmp_path: Path) -> None:
+    classical = _write(tmp_path / "classical.json", _classical_payload())
+    advanced_payload = _advanced_payload()
+    # Le SVM a le meilleur score de test mais un moins bon score de CV.
+    advanced_payload["models"]["svm"]["best_cv_score"] = 0.60
+    advanced_payload["models"]["svm"]["test"] = _test_block(0.99)
+    advanced = _write(tmp_path / "advanced.json", advanced_payload)
+    ensemble = _write(tmp_path / "ensemble.json", _ensemble_payload())
+
+    selection = cm.build_comparison(classical, advanced, ensemble)["selection"]
+
+    assert selection["criterion"] == "cv_f1_macro"
+    assert selection["best"] == "xgboost"
+    assert selection["ranking"][-1] == "svm"
+    assert "zero_r" not in selection["ranking"]
+    assert selection["gap_to_second"] == pytest.approx(0.01)
+
+
+def test_versions_are_comparable_when_all_sources_match(tmp_path: Path) -> None:
+    versions = _classical_payload()["versions"]
+    classical = _write(tmp_path / "classical.json", _classical_payload())
+    advanced = _write(tmp_path / "advanced.json", _advanced_payload(dict(versions)))
+    ensemble_payload = _ensemble_payload()
+    ensemble_payload["versions"] = {**versions, "xgboost": "3.4.1"}
+    ensemble = _write(tmp_path / "ensemble.json", ensemble_payload)
+
+    comparison = cm.build_comparison(classical, advanced, ensemble)
+
+    assert comparison["versions"]["versions_comparable"] is True
 
 
 def test_write_reports_creates_json_and_markdown(tmp_path: Path) -> None:
