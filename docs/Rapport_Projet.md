@@ -163,6 +163,38 @@ Trois tests forment une famille. La correction de Holm controle le risque d'erre
 
 Les tests etablissent des associations, pas des causes. Trois limites pesent sur l'interpretation : le biais de selection du a l'exclusion des startups actives ; la duree d'observation variable selon l'annee de creation ; et le desequilibre des valeurs manquantes entre succes et fermetures. Les conclusions restent donc conditionnelles a l'echantillon historique etudie.
 
+### 3.8 Taux de succes avec incertitude et manquants differentiels
+
+Les taux de succes par pays sont donnes avec un intervalle de confiance de Wilson a 95 %, pour les 8 pays d'au moins 100 startups labellisees (89,4 % des lignes dont le pays est connu) :
+
+| Pays | Startups | Taux de succes | IC 95 % (Wilson) |
+|---|---:|---:|---:|
+| USA | 8 172 | 64,4 % | 63,4 - 65,5 % |
+| GBR | 540 | 48,0 % | 43,8 - 52,2 % |
+| CAN | 395 | 60,0 % | 55,1 - 64,7 % |
+| RUS | 183 | 7,7 % | 4,6 - 12,4 % |
+| DEU | 181 | 57,5 % | 50,2 - 64,4 % |
+| FRA | 181 | 49,7 % | 42,5 - 56,9 % |
+| CHN | 180 | 63,3 % | 56,1 - 70,0 % |
+| IND | 129 | 46,5 % | 38,1 - 55,1 % |
+
+Les Etats-Unis et la Russie se distinguent nettement ; pour la plupart des autres pays, les intervalles se chevauchent et la difference n'est pas etablie. Parmi les 26 secteurs d'au moins 100 startups (64,6 % des lignes), le taux varie d'environ 34 % (Apps) a 77 % (Enterprise Software). Le pays et le secteur resument de nombreux facteurs non mesures : aucune lecture causale n'est possible.
+
+Les valeurs manquantes ne sont pas reparties au hasard entre les issues :
+
+| Variable | Manquants parmi les succes | Manquants parmi les echecs | Ecart (points) |
+|---|---:|---:|---:|
+| `state_code` | 6,0 % | 28,8 % | +22,8 |
+| `region`, `city` | 5,6 % | 28,3 % | +22,6 |
+| `country_code` | 4,9 % | 26,8 % | +21,9 |
+| `primary_category` | 1,9 % | 15,3 % | +13,4 |
+| `founding_year` | 22,6 % | 34,8 % | +12,2 |
+| `funding_total_usd` | 12,3 % | 21,3 % | +9,0 |
+
+Chaque ecart est significatif (chi-deux 2 x 2, p < 10^-40). Les fiches des startups fermees sont nettement moins completes. Deux consequences : les tests sur valeurs observees (sections 3.4 et 3.5) peuvent etre biaises, et les modeles apprennent en partie que l'absence d'information accompagne la fermeture, ce qui explique le poids des modalites "Inconnu" (sections 5.5 et 5.6). C'est un artefact de collecte de Crunchbase, pas une cause de l'echec.
+
+Ces deux analyses (Phase 2 de la passation EDA) sont recalculees dans l'application sur la selection filtree.
+
 ## 4. Protocole de modelisation
 
 ### 4.1 Decoupage train/test
@@ -325,7 +357,7 @@ Le pipeline final (pretraitement + XGBoost), entraine sur les 10 503 lignes du t
 
 L'application locale (`streamlit run src/app.py`) comporte trois pages : **Dashboard EDA**, **Analyse de profil** et **A propos**.
 
-- **Dashboard EDA**, avec filtres interactifs (pays, secteur, annees, issue) et sept onglets : vue d'ensemble (statistiques descriptives), valeurs manquantes, distributions et densites, frequences categorielles, correlations, geographie et tendances, tests statistiques. Les startups filtrees peuvent etre consultees et telechargees. L'onglet de tests recalcule sur la selection courante le chi-deux secteur / issue (avec V de Cramer, residus et analyse de sensibilite), les tests de Mann-Whitney et la correction de Holm, et rappelle les valeurs de reference de la section 3.
+- **Dashboard EDA**, avec filtres interactifs (pays, secteur, annees, issue) et sept onglets : vue d'ensemble (statistiques descriptives), valeurs manquantes, distributions et densites, frequences categorielles, correlations, geographie et tendances, tests statistiques. Les startups filtrees peuvent etre consultees et telechargees. L'onglet des valeurs manquantes compare les manquants entre succes et echecs (section 3.8). L'onglet de tests recalcule sur la selection courante le chi-deux secteur / issue (avec V de Cramer, residus et analyse de sensibilite), les tests de Mann-Whitney et la correction de Holm, affiche les taux de succes par pays ou par secteur avec leur intervalle de Wilson, et rappelle les valeurs de reference de la section 3.
 - **Analyse de profil** : un formulaire saisit les six variables du protocole ; le modele final renvoie la classe predite, un score sous forme de jauge, le taux de succes moyen des donnees et celui de startups comparables (meme pays, meme secteur). Des avertissements signalent les profils hors du domaine observe (annee posterieure aux donnees, valeur jamais vue a l'entrainement). L'application rappelle que le score n'est pas une probabilite reelle de reussite future.
 
 L'application est couverte par des tests automatiques (Streamlit `AppTest`) du tableau de bord EDA et de l'analyse de profil, cette derniere avec et sans modele final.
@@ -347,7 +379,7 @@ Malgré ces limites, les resultats sont coherents et reproductibles. XGBoost, le
 
 Les notebooks rejouent chaque etape sur le fichier canonique : `notebooks/01_eda.ipynb` (analyse exploratoire, figures et tests statistiques, ZM / CS30), `notebooks/02_preprocessing_encoding.ipynb` (audit, variables et pretraitement, TAS) et `notebooks/03_modeling_evaluation.ipynb` (comparaison des huit modeles, verification du modele final, erreurs, seuil, importance par permutation, RSD17). Le document `docs/handoff_eda.md` decrit la transmission du dashboard.
 
-Les tests automatiques couvrent la construction de la cible et des caracteristiques, le decoupage stratifie 80/20 avec `random_state=42`, l'absence de fuite, les metriques d'evaluation, l'entrainement des huit modeles (sur donnees synthetiques), la comparaison, l'export du modele final et l'application Streamlit. La suite complete compte 206 tests : 203 reussis, 3 ignores et aucun echec (30 novembre 2026). Les 3 tests ignores exigent `xgboost`, absent de l'environnement de verification local.
+Les tests automatiques couvrent la construction de la cible et des caracteristiques, le decoupage stratifie 80/20 avec `random_state=42`, l'absence de fuite, les metriques d'evaluation, l'entrainement des huit modeles (sur donnees synthetiques), la comparaison, l'export du modele final et l'application Streamlit. La suite complete compte 220 tests, tous reussis dans l'environnement du projet (30 novembre 2026) ; trois tests sont ignores si XGBoost n'est pas installe.
 
 Commandes de verification :
 

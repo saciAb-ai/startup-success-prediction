@@ -19,6 +19,7 @@ from plotly.subplots import make_subplots
 import app_data
 import app_inference
 import app_insights
+import app_outcomes
 import features
 import ui
 
@@ -277,6 +278,60 @@ def _missing_values(data: pd.DataFrame) -> None:
         column_config={
             "taux_%": st.column_config.ProgressColumn("Cases vides (%)", min_value=0, max_value=100, format="%.0f")
         },
+    )
+    _missing_by_outcome(data)
+
+
+def _missing_by_outcome(data: pd.DataFrame) -> None:
+    """Phase 2 (ZM) : les manquants sont-ils plus fréquents chez les échecs ?"""
+    st.markdown("##### Manquants selon l'issue : succès contre échecs")
+    scope = app_data.modeling_rows(data)
+    table = app_outcomes.missing_by_outcome(scope)
+    if table.empty:
+        st.info("Il faut des succès et des échecs dans la sélection pour comparer leurs manquants.")
+        return
+    names = table["variable"].map(app_data.label)
+    long = pd.concat(
+        [
+            pd.DataFrame({"variable": names, "issue": app_data.LABEL_SUCCESS, "pct": table["%_succès"]}),
+            pd.DataFrame({"variable": names, "issue": app_data.LABEL_FAILURE, "pct": table["%_échecs"]}),
+        ]
+    )
+    figure = px.bar(
+        long,
+        x="pct",
+        y="variable",
+        color="issue",
+        barmode="group",
+        orientation="h",
+        color_discrete_map=app_data.ISSUE_COLORS,
+        title="Part de valeurs manquantes parmi les succès et parmi les échecs",
+        labels={"pct": "% de cases vides", "variable": "", "issue": "Issue"},
+        category_orders={"variable": list(names)},
+    )
+    figure.update_traces(hovertemplate="%{y} : %{x:.1f} % de cases vides<extra>%{fullData.name}</extra>")
+    ui.chart(figure, key="eda_missing_outcome_chart", height=200 + 40 * len(table))
+    shown = pd.DataFrame(
+        {
+            "Variable": names,
+            "Manquants succès": [
+                f"{app_data.fmt_int(n)} ({app_inference.fr_fixed(pct, 1)} %)"
+                for n, pct in zip(table["manquants_succès"], table["%_succès"])
+            ],
+            "Manquants échecs": [
+                f"{app_data.fmt_int(n)} ({app_inference.fr_fixed(pct, 1)} %)"
+                for n, pct in zip(table["manquants_échecs"], table["%_échecs"])
+            ],
+            "Écart (points)": [f"{value:+.1f}".replace(".", ",") for value in table["écart_points"]],
+            "p-value (chi-deux 2 × 2)": [app_inference.format_p(value) for value in table["p_value"]],
+        }
+    )
+    st.dataframe(shown, hide_index=True)
+    st.caption(
+        "Écart positif : l'information manque plus souvent chez les startups fermées. C'est un biais de collecte, "
+        "pas une cause : une startup fermée a souvent une fiche Crunchbase moins complète. Conséquences : les tests "
+        "sur valeurs observées peuvent être biaisés, et le modèle apprend en partie que « information inconnue » "
+        "va avec la fermeture (modalité « Inconnu » du pipeline)."
     )
 
 
@@ -651,6 +706,8 @@ def _inference(data: pd.DataFrame) -> None:
         "ce risque global sous 5 %. La sensibilité (< 100 lignes) n'en fait pas partie."
     )
 
+    _wilson_section(scope)
+
     with st.expander("Interprétation et limites", icon=":material/lightbulb:"):
         st.markdown(
             "- **Signification ≠ importance** : sur un grand échantillon (13 129 startups sans filtre), même un petit lien est "
@@ -659,7 +716,9 @@ def _inference(data: pd.DataFrame) -> None:
             "et le contraste compare IPO/acquisition à fermeture.\n"
             "- **Valeurs manquantes inégales** : l'année manque plus souvent chez les échecs (34,8 %) que chez "
             "les succès (22,6 %), le financement aussi (21,3 % contre 12,3 %). Les résultats portent sur les "
-            "valeurs observées.\n"
+            "valeurs observées (détail par variable : onglet « Valeurs manquantes »).\n"
+            "- **Intervalles de Wilson** : des intervalles qui se chevauchent signalent une différence non "
+            "établie ; ils ne remplacent pas un test formel entre deux pays ou deux secteurs.\n"
             "- **Fenêtre d'observation** : instantané vers 2016 ; les startups récentes ont eu moins de temps "
             "pour être rachetées.\n"
             "- **Regroupement** : le chi-deux dépend du seuil choisi ; la sensibilité (< 100) le vérifie.\n"
@@ -677,6 +736,22 @@ def _inference(data: pd.DataFrame) -> None:
         st.dataframe(app_inference.reference_chi_table())
         st.dataframe(app_inference.reference_mw_table(), hide_index=True)
         st.dataframe(app_inference.reference_holm_table(), hide_index=True)
+        country = app_outcomes.REFERENCE_COUNTRY
+        missing = app_outcomes.REFERENCE_MISSING
+        st.markdown(
+            f"- Pays d'au moins 100 startups : {country['levels']} (couverture "
+            f"{app_inference.fr_fixed(100 * country['coverage'], 1)} %) ; USA "
+            f"{app_inference.fr_fixed(country['USA']['taux_%'], 1)} % "
+            f"[{app_inference.fr_fixed(country['USA']['ic_bas_%'], 1)} ; {app_inference.fr_fixed(country['USA']['ic_haut_%'], 1)}], "
+            f"Russie {app_inference.fr_fixed(country['RUS']['taux_%'], 1)} % "
+            f"[{app_inference.fr_fixed(country['RUS']['ic_bas_%'], 1)} ; {app_inference.fr_fixed(country['RUS']['ic_haut_%'], 1)}].\n"
+            f"- Secteurs d'au moins 100 startups : {app_outcomes.REFERENCE_CATEGORY['levels']} (couverture "
+            f"{app_inference.fr_fixed(100 * app_outcomes.REFERENCE_CATEGORY['coverage'], 1)} %).\n"
+            f"- Année manquante : {app_inference.fr_fixed(missing['founding_year']['%_échecs'], 1)} % des échecs contre "
+            f"{app_inference.fr_fixed(missing['founding_year']['%_succès'], 1)} % des succès ; financement manquant : "
+            f"{app_inference.fr_fixed(missing['funding_total_usd']['%_échecs'], 1)} % contre "
+            f"{app_inference.fr_fixed(missing['funding_total_usd']['%_succès'], 1)} % (notebook §15.4-15.7)."
+        )
         st.dataframe(
             pd.DataFrame(
                 [
@@ -687,6 +762,83 @@ def _inference(data: pd.DataFrame) -> None:
             ),
             hide_index=True,
         )
+
+
+WILSON_CHOICES = {"Pays": "country_code", "Secteur principal": "primary_category"}
+
+
+def _wilson_section(scope: pd.DataFrame) -> None:
+    """Phase 2 (ZM) : taux de succès par pays / secteur avec IC de Wilson 95 %."""
+    st.markdown("##### 4. Taux de succès par pays et par secteur : intervalles de confiance")
+    st.markdown(
+        "Chaque point est le taux de succès d'un groupe ; le trait montre l'intervalle de confiance de "
+        "Wilson à 95 % (la plage plausible du vrai taux). Plus le groupe est petit, plus le trait est long. "
+        "La ligne pointillée est le taux moyen de la sélection."
+    )
+    left, right = st.columns([1, 1])
+    choice = left.radio("Regrouper par", list(WILSON_CHOICES), horizontal=True, key="eda_wilson_by")
+    min_rows = right.slider(
+        "Minimum de startups par groupe", 30, 500, app_outcomes.WILSON_MIN_ROWS, step=10, key="eda_wilson_min"
+    )
+    column = WILSON_CHOICES[choice]
+    table = app_outcomes.outcome_by_category(scope, column, min_rows=min_rows)
+    if table.empty:
+        st.info(f"Aucun groupe n'atteint {min_rows} startups avec les filtres actuels.")
+        return
+    total_groups = len(table)
+    covered = app_outcomes.coverage(scope, column, table)
+    table = table.head(20)
+    ordered = table.sort_values("taux_%")
+    labels = [str(name) for name in ordered.index]
+    base = 100 * float(scope["target"].mean())
+    figure = go.Figure(
+        go.Scatter(
+            x=ordered["taux_%"],
+            y=labels,
+            mode="markers",
+            marker={"size": 9, "color": [ui.SUCCESS if rate >= base else ui.FAILURE for rate in ordered["taux_%"]]},
+            error_x={
+                "type": "data",
+                "symmetric": False,
+                "array": ordered["ic_haut_%"] - ordered["taux_%"],
+                "arrayminus": ordered["taux_%"] - ordered["ic_bas_%"],
+                "color": ui.MUTED,
+                "thickness": 1.5,
+            },
+            customdata=ordered[["startups", "ic_bas_%", "ic_haut_%"]].to_numpy(),
+            hovertemplate="%{y} : %{x:.1f} % de succès<br>IC 95 % : %{customdata[1]:.1f} – %{customdata[2]:.1f} %"
+            "<br>%{customdata[0]} startups<extra></extra>",
+        )
+    )
+    figure.add_vline(x=base, line_dash="dash", line_color=ui.INK)
+    figure.update_layout(
+        title=f"Taux de succès par {choice.lower()} (IC de Wilson 95 %)",
+        xaxis={"title": "Taux de succès (%)", "range": [0, 100]},
+        yaxis={"title": ""},
+        showlegend=False,
+    )
+    ui.chart(figure, key="eda_wilson_chart", height=160 + 28 * len(table), legend=False)
+    shown_note = " ; les 20 plus grands sont affichés" if total_groups > 20 else ""
+    st.caption(
+        f"{total_groups} groupe(s) d'au moins {min_rows} startups, soit {app_data.fmt_pct(covered)} des startups "
+        f"labellisées dont le {choice.lower()} est connu{shown_note}. Des intervalles qui se chevauchent : "
+        "différence non établie. Le pays ou le secteur résume beaucoup d'autres facteurs : aucune lecture causale."
+    )
+    st.dataframe(
+        pd.DataFrame(
+            {
+                choice: [str(name) for name in table.index],
+                "Startups": [app_data.fmt_int(n) for n in table["startups"]],
+                "Succès": [app_data.fmt_int(n) for n in table["succès"]],
+                "Taux de succès": [f"{app_inference.fr_fixed(v, 1)} %" for v in table["taux_%"]],
+                "IC 95 % (Wilson)": [
+                    f"{app_inference.fr_fixed(low, 1)} – {app_inference.fr_fixed(high, 1)} %"
+                    for low, high in zip(table["ic_bas_%"], table["ic_haut_%"])
+                ],
+            }
+        ),
+        hide_index=True,
+    )
 
 
 def _preview(data: pd.DataFrame) -> None:

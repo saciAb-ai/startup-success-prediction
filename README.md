@@ -78,7 +78,7 @@ Le contrat d'intégration est décrit dans [`docs/app_integration.md`](docs/app_
 ## Reproduire les résultats
 
 ```bash
-python -m pytest -q                                   # 206 tests
+python -m pytest -q                                   # 220 tests
 python src/train_classical.py                         # Zero-R, KNN, arbre, Naive Bayes
 python src/train_advanced.py --run --output reports/advanced_models_results.json
 python src/train_ensemble.py                          # XGBoost, AdaBoost

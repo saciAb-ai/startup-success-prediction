@@ -42,6 +42,20 @@ def test_eda_dashboard(dataset_csv, tmp_path, monkeypatch):
     assert any("EDA" in title.value for title in app.title)
     assert any("Tests statistiques" in tab.label for tab in app.tabs)
     assert any("Périmètre :" in caption.value for caption in app.caption)
+    markdown = " ".join(element.value for element in app.markdown)
+    assert "Manquants selon l'issue" in markdown
+    assert "intervalles de confiance" in markdown
+
+
+def test_eda_wilson_section_by_sector(dataset_csv, tmp_path, monkeypatch):
+    """Phase 2 : bascule sur le secteur, avec un seuil bas pour les petites données."""
+    monkeypatch.setenv("STARTUP_MODEL_PATH", str(tmp_path / "absent.joblib"))
+    app = AppTest.from_file(str(APP_PATH), default_timeout=120)
+    app.session_state["eda_wilson_by"] = "Secteur principal"
+    app.session_state["eda_wilson_min"] = 30
+    app.run()
+    assert not app.exception
+    assert any("IC 95 % (Wilson)" in str(frame.value.columns.tolist()) for frame in app.dataframe)
 
 
 def test_eda_statistical_tests_empty_selection(dataset_csv, tmp_path, monkeypatch):
