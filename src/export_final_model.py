@@ -1,21 +1,21 @@
-"""Exporte un pipeline candidat pour l'application Streamlit (non valide).
+"""Exporte le pipeline final (ou un candidat) pour l'application Streamlit.
 
 Projet : Prediction du succes ou de l'echec des startups a partir de leurs
 caracteristiques initiales (mini-projet Data Mining).
 
-Avertissement
--------------
-Ce script NE designe PAS le modele final de l'equipe et ne doit pas etre
-presente comme tel. Le modele final unique sera choisi apres validation par SA
-du tableau comparatif global des 6 modeles (Zero-R, KNN, Decision Tree,
-Gaussian Naive Bayes, Random Forest, SVM), avec le meme CSV, le meme split et
-le meme critere CV ``f1_macro``. Tant que ce tableau n'est pas valide, le
-fichier produit reste un **candidat local non valide**.
+Statut
+------
+Par defaut, le fichier produit est un **candidat** (``candidate_not_validated``).
+L'option ``--final`` inscrit le statut ``final_team_model`` : elle est reservee
+au modele retenu par l'equipe, dont le choix et la justification sont ecrits
+dans ``docs/final_model_decision.md`` (critere unique : F1 macro en validation
+croisee, sur le tableau comparatif de ``src/compare_models.py``).
 
 Role de ce module
 -----------------
-- Reconstruire un pipeline candidat (Random Forest ou SVM) a partir des
-  meilleurs hyperparametres enregistres par ``train_advanced.py --run``.
+- Reconstruire un pipeline (Random Forest, SVM, XGBoost ou AdaBoost) a partir
+  des meilleurs hyperparametres enregistres par ``train_advanced.py --run``
+  (Random Forest, SVM) ou ``train_ensemble.py`` (XGBoost, AdaBoost).
 - L'entrainer sur ``X_train`` uniquement, puis ecrire :
 
   - ``models/final_pipeline.joblib`` : pipeline entraine (pretraitement +
@@ -37,10 +37,12 @@ Usage
 
     python src/export_final_model.py --model random_forest
     python src/export_final_model.py --model svm
+    python src/export_final_model.py --model xgboost --final
     python src/export_final_model.py --model random_forest --output /tmp/final.joblib
 
 Le jeu de test n'est PAS utilise : les metriques de test sont relues dans
-``reports/advanced_models_results.json`` (deja produites par ``--run``). Le script
+``reports/advanced_models_results.json`` ou ``reports/cs23_ensemble_results.json``
+(deja produites lors de l'entrainement). Le script
 n'entraine donc que sur le train, conformement au protocole.
 """
 
@@ -64,6 +66,7 @@ import sklearn
 
 import models
 import train_advanced as ta
+import train_ensemble as te
 
 DEFAULT_OUTPUT = Path("models/final_pipeline.joblib")
 
@@ -71,12 +74,43 @@ DEFAULT_OUTPUT = Path("models/final_pipeline.joblib")
 MODEL_NAMES: dict[str, str] = {
     "random_forest": "Random Forest",
     "svm": "SVM",
+    "xgboost": "XGBoost",
+    "adaboost": "AdaBoost",
 }
 
-# Statut inscrit dans les metadonnees : le fichier n'est pas un modele final
-# valide tant que SA n'a pas valide le tableau comparatif global des 6 modeles.
+# Fichier de resultats qui contient les hyperparametres de chaque modele.
+ENSEMBLE_MODELS = frozenset({"xgboost", "adaboost"})
+DEFAULT_ENSEMBLE_RESULTS = te.RESULTS_PATH
+
+# Statuts inscrits dans les metadonnees.
 EXPORT_STATUS = "candidate_not_validated"
 VALIDATION_REQUIRED = "tableau comparatif global des 6 modeles valide par SA"
+FINAL_STATUS = "final_team_model"
+DECISION_DOCUMENT = "docs/final_model_decision.md"
+
+
+def default_results_path(model_name: str) -> Path:
+    """Fichier de resultats a lire pour ``model_name``."""
+    if model_name in ENSEMBLE_MODELS:
+        return Path(DEFAULT_ENSEMBLE_RESULTS)
+    return Path(ta.DEFAULT_RESULTS_PATH)
+
+
+def build_untrained_pipeline(model_name: str, best_params: Mapping[str, Any]):
+    """Pipeline NON entraine du protocole commun, avec les parametres retenus."""
+    if model_name not in ENSEMBLE_MODELS:
+        return ta.build_pipeline_from_params(model_name, best_params)
+    builder = te.build_xgboost if model_name == "xgboost" else te.build_adaboost
+    pipeline = builder()
+    cleaned = {
+        f"model__{key.replace('model__', '')}": value
+        for key, value in best_params.items()
+    }
+    if model_name == "xgboost":
+        # n_jobs=1 servait a GridSearchCV ; en production on utilise tous les coeurs.
+        cleaned.setdefault("model__n_jobs", -1)
+    pipeline.set_params(**cleaned)
+    return pipeline
 
 
 def load_recorded_results(
@@ -106,6 +140,7 @@ def build_metadata(
     test_metrics: Mapping[str, Any],
     dataset: Mapping[str, Any],
     trained_by: str = "bl7j",
+    final: bool = False,
 ) -> dict[str, Any]:
     """Construit les metadonnees du pipeline candidat (format ``src/models.py``).
 
@@ -126,11 +161,13 @@ def build_metadata(
         for key, value in test_metrics.items()
         if key != "confusion_matrix"
     }
+    status = {"export_status": EXPORT_STATUS, "validation_required": VALIDATION_REQUIRED}
+    if final:
+        status = {"export_status": FINAL_STATUS, "decision_document": DECISION_DOCUMENT}
     return {
         "model_key": model_name,
         "model_name": MODEL_NAMES[model_name],
-        "export_status": EXPORT_STATUS,
-        "validation_required": VALIDATION_REQUIRED,
+        **status,
         "trained_by": trained_by,
         "sklearn_version": sklearn.__version__,
         "features": list(ta.FEATURE_COLUMNS),
@@ -188,17 +225,21 @@ def run_export(
     data_path: str | Path = ta.DEFAULT_DATA_PATH,
     max_year: int = ta.DEFAULT_MAX_YEAR,
     limit: int | None = None,
-    results_path: str | Path = ta.DEFAULT_RESULTS_PATH,
+    results_path: str | Path | None = None,
     output: str | Path = DEFAULT_OUTPUT,
     trained_by: str = "bl7j",
+    final: bool = False,
 ) -> dict[str, Any]:
-    """Entraine un pipeline candidat sur le train et l'exporte localement.
+    """Entraine le pipeline sur le train et l'exporte localement.
 
     Le jeu de test n'est pas utilise : les metriques enregistrees dans le JSON
     de ``--run`` sont recopiees dans les metadonnees. Le fichier produit porte
     le statut ``candidate_not_validated`` : il ne remplace pas la decision
-    d'equipe sur le modele final.
+    d'equipe sur le modele final, sauf avec ``final=True`` (statut
+    ``final_team_model``).
     """
+    if results_path is None:
+        results_path = default_results_path(model_name)
     recorded = load_recorded_results(results_path)
     if model_name not in recorded:
         raise ValueError(
@@ -213,7 +254,7 @@ def run_export(
     X_train, _X_test, y_train, _y_test, dataset = ta.load_dataset(
         path=data_path, max_year=max_year, limit=limit
     )
-    pipeline = ta.build_pipeline_from_params(model_name, best_params)
+    pipeline = build_untrained_pipeline(model_name, best_params)
     pipeline.fit(X_train, y_train)
 
     metadata = build_metadata(
@@ -222,6 +263,7 @@ def run_export(
         test_metrics=test_metrics,
         dataset=dataset,
         trained_by=trained_by,
+        final=final,
     )
     path = export_pipeline(pipeline, output, metadata)
     return {
@@ -239,15 +281,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--model",
         required=True,
         choices=sorted(MODEL_NAMES),
-        help="modele candidat a exporter (le choix final appartient a l'equipe)",
+        help="modele a exporter (modele final de l'equipe : voir docs/final_model_decision.md)",
     )
     parser.add_argument(
         "--data", default=str(ta.DEFAULT_DATA_PATH), help="CSV brut"
     )
     parser.add_argument(
         "--results",
-        default=str(ta.DEFAULT_RESULTS_PATH),
-        help="JSON produit par --run (meilleurs parametres et metriques test)",
+        default=None,
+        help="JSON des resultats (par defaut : celui du modele choisi)",
     )
     parser.add_argument(
         "--output",
@@ -259,6 +301,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--trained-by", default="bl7j", help="nom inscrit dans les metadonnees"
     )
+    parser.add_argument(
+        "--final",
+        action="store_true",
+        help=f"marquer le fichier comme modele final de l'equipe ({DECISION_DOCUMENT})",
+    )
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     exported = run_export(
@@ -269,6 +316,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         results_path=args.results,
         output=args.output,
         trained_by=args.trained_by,
+        final=args.final,
     )
 
     loaded = models.load_model(exported["path"])
@@ -278,17 +326,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(f"Modele      : {loaded.name}")
     print(f"Pipeline    : {exported['path']}")
     print(f"Metadonnees : {exported['metadata_path']}")
-    print(f"Statut      : {EXPORT_STATUS} (candidat, non valide par SA)")
+    status = exported["metadata"]["export_status"]
+    print(f"Statut      : {status}")
     print(f"Entrainement: {exported['train_rows']} lignes (train uniquement)")
     print(
         f"Verification: classe={prediction.predicted_class} "
         f"score={prediction.score:.4f} type={prediction.score_kind}"
     )
-    print("Contrat src/models.py verifie pour cet essai technique.")
-    print(
-        "Rappel : ce fichier ne designe pas le modele final ; attendre le "
-        "tableau comparatif des 6 modeles valide par SA."
-    )
+    print("Contrat src/models.py verifie.")
+    if not args.final:
+        print(
+            "Rappel : fichier candidat ; le modele final est celui de "
+            f"{DECISION_DOCUMENT} (exporter avec --final)."
+        )
     return 0
 
 

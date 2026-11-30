@@ -134,3 +134,48 @@ def test_load_recorded_results_reads_the_models_section(tmp_path: Path) -> None:
     )
 
     assert set(efm.load_recorded_results(path)) == {"svm"}
+
+
+def test_build_metadata_final_status_points_to_the_decision() -> None:
+    metadata = efm.build_metadata(
+        "xgboost", {"max_depth": 3}, {"f1_macro": 0.7}, DATASET, final=True
+    )
+
+    assert metadata["export_status"] == efm.FINAL_STATUS == "final_team_model"
+    assert metadata["decision_document"] == "docs/final_model_decision.md"
+    assert "validation_required" not in metadata
+    assert metadata["model_name"] == "XGBoost"
+
+
+def test_default_results_path_depends_on_the_model() -> None:
+    assert efm.default_results_path("xgboost") == Path(efm.DEFAULT_ENSEMBLE_RESULTS)
+    assert efm.default_results_path("adaboost") == Path(efm.DEFAULT_ENSEMBLE_RESULTS)
+    assert efm.default_results_path("svm") == Path(ta.DEFAULT_RESULTS_PATH)
+
+
+@pytest.mark.parametrize("model_name", ["xgboost", "adaboost"])
+def test_ensemble_pipeline_uses_recorded_params_and_respects_the_contract(
+    tmp_path: Path, model_name: str
+) -> None:
+    pytest.importorskip("xgboost")
+    params = (
+        {"n_estimators": 20, "max_depth": 2, "learning_rate": 0.1}
+        if model_name == "xgboost"
+        else {"n_estimators": 5, "estimator__max_depth": 2}
+    )
+    pipeline = efm.build_untrained_pipeline(model_name, params)
+    model = pipeline.named_steps["model"]
+    assert model.get_params()["n_estimators"] == params["n_estimators"]
+
+    X, y = make_training_data(n_rows=300, seed=5)
+    pipeline.fit(X, y)
+    output = efm.export_pipeline(
+        pipeline,
+        tmp_path / "final_pipeline.joblib",
+        efm.build_metadata(model_name, params, {}, DATASET, final=True),
+    )
+
+    loaded = models.load_model(output)
+    prediction = models.predict_profile(loaded, models.make_input_frame({"founding_year": 2010}))
+    assert prediction.score_kind == "probability"
+    assert 0.0 <= prediction.score <= 1.0
