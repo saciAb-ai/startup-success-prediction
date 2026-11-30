@@ -829,7 +829,8 @@ def _complementary_tests(scope: pd.DataFrame) -> None:
         "**Shapiro-Wilk** (H0 : la variable suit une loi normale) vérifie s'il faut des tests non "
         "paramétriques. **Kruskal-Wallis** (H0 : même distribution dans les trois issues brutes : IPO, "
         "acquisition, fermeture) prolonge Mann-Whitney à trois groupes. L'**ANOVA** (H0 : même moyenne) en "
-        "est la version paramétrique ; **Levene** (H0 : variances égales) vérifie l'une de ses conditions."
+        "est la version paramétrique ; **Levene** (H0 : variances égales ; centré sur la médiane) vérifie l'une de "
+        "ses conditions."
     )
     try:
         results = app_hypothesis.run_tests(scope)
@@ -848,10 +849,34 @@ def _complementary_tests(scope: pd.DataFrame) -> None:
     medians = app_hypothesis.medians_display(results)
     if not medians.empty:
         st.dataframe(medians, hide_index=True)
+    shapiro_p = results["shapiro"]["p"].dropna() if "p" in results["shapiro"].columns else pd.Series(dtype=float)
+    levene_p = [
+        results[f"anova_{column}"]["levene_p"]
+        for column in app_hypothesis.TEST_VARIABLES
+        if isinstance(results.get(f"anova_{column}"), dict)
+    ]
+    normal_rejected = bool((shapiro_p < 0.05).any())
+    variance_rejected = any(value < 0.05 for value in levene_p)
+    if normal_rejected or variance_rejected:
+        reading = (
+            "Lecture : sur cette sélection, la normalité et/ou l'égalité des variances est rejetée ; "
+            "la conclusion repose sur Kruskal-Wallis et l'ANOVA est donnée pour comparaison. "
+        )
+    elif not shapiro_p.empty or levene_p:
+        reading = (
+            "Lecture : sur cette sélection, les conditions de l'ANOVA ne sont pas rejetées ; "
+            "Kruskal-Wallis et ANOVA conduisent à la même lecture. "
+        )
+    else:
+        reading = (
+            "Lecture : les tests de normalité et de variances ne sont pas calculables sur cette sélection ; "
+            "interpréter avec prudence. "
+        )
     st.caption(
-        "Lecture : la normalité et l'égalité des variances étant rejetées, la conclusion repose sur Kruskal-Wallis ; "
-        "l'ANOVA est donnée pour comparaison. ε² et η² mesurent la part de variation expliquée par l'issue "
-        "(repères : 0,01 petit, 0,06 moyen, 0,14 grand). Le financement reste interdit en entrée du modèle."
+        reading
+        + "ε² et η² mesurent la part de variation expliquée par l'issue "
+        "(repères : 0,01 petit, 0,06 moyen, 0,14 grand). Ces tests complémentaires ne font pas partie de la famille "
+        "Holm (trois tests primaires). Le financement reste interdit en entrée du modèle."
     )
 
 
