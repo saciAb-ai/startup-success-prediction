@@ -23,6 +23,7 @@ import streamlit as st  # noqa: E402
 
 import app_data  # noqa: E402
 import dashboard_eda  # noqa: E402
+import dashboard_models  # noqa: E402
 import dashboard_prediction  # noqa: E402
 import data_loader  # noqa: E402
 import features  # noqa: E402
@@ -31,16 +32,19 @@ import ui  # noqa: E402
 
 PAGE_EDA = "Dashboard EDA"
 PAGE_PREDICTION = "Analyse de profil"
+PAGE_MODELS = "Modèles et prédictions par lot"
 PAGE_ABOUT = "À propos"
-PAGES = (PAGE_EDA, PAGE_PREDICTION, PAGE_ABOUT)
+PAGES = (PAGE_EDA, PAGE_PREDICTION, PAGE_MODELS, PAGE_ABOUT)
 PAGE_ICONS = {
     PAGE_EDA: ":material/monitoring:",
     PAGE_PREDICTION: ":material/psychology:",
+    PAGE_MODELS: ":material/leaderboard:",
     PAGE_ABOUT: ":material/info:",
 }
 PAGE_CAPTIONS = [
     "Explorer les startups du dataset",
     "Tester un profil avec le modèle final",
+    "Comparer les modèles, prédire un fichier CSV",
     "Le projet, la cible et les limites",
 ]
 
@@ -150,6 +154,22 @@ def _results_section() -> None:
         )
 
 
+def _load_final_model():
+    model_file = models.model_path()
+    loaded, error = None, None
+    if model_file.is_file():
+        try:
+            loaded = get_model(str(model_file), model_file.stat().st_mtime)
+        except Exception as exc:  # noqa: BLE001 - toute erreur de chargement est affichée
+            error = f"{type(exc).__name__} : {exc}"
+    return loaded, error
+
+
+def models_page(frame: pd.DataFrame) -> None:
+    loaded, error = _load_final_model()
+    dashboard_models.render(loaded, error)
+
+
 def prediction_page(frame: pd.DataFrame) -> None:
     model_file = models.model_path()
     loaded, error = None, None
@@ -188,6 +208,8 @@ def main() -> None:
         dashboard_eda.render(frame, source=app_data.relative_to_project(dataset))
     elif page == PAGE_PREDICTION:
         prediction_page(frame)
+    elif page == PAGE_MODELS:
+        models_page(frame)
     else:
         about_page(frame)
     st.sidebar.divider()

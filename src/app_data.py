@@ -430,13 +430,24 @@ def january_share(frame: pd.DataFrame) -> float | None:
 # --------------------------------------------- résultats des modèles (À propos)
 COMPARISON_PATH = PROJECT_ROOT / "reports" / "models_comparison.json"
 TEAM_ROLES = (
-    ("SA", "Coordination, protocole, cible, découpage, évaluation"),
-    ("TAS", "Données, variables et prétraitement"),
+    ("IASD23", "Chef d'équipe : coordination, protocole, cible, découpage, évaluation"),
+    ("CS28", "Données, variables et prétraitement"),
     ("CS23", "Zero-R, KNN, arbre de décision, Naive Bayes, XGBoost, AdaBoost"),
-    ("BL", "Random Forest, SVM, comparaison et export du modèle"),
-    ("ZM / CS30", "EDA, tests statistiques, rapport"),
-    ("RSD17", "Application Streamlit, intégration du modèle final"),
+    ("RSD16", "Random Forest, SVM, comparaison et export du modèle"),
+    ("CS30", "EDA, tests statistiques, rapport"),
+    ("RSD17", "Application Streamlit, qualité, tests complémentaires, survie, Stacking, rapport LaTeX"),
 )
+
+
+def load_comparison(path: str | Path = COMPARISON_PATH) -> dict | None:
+    """Contenu de ``reports/models_comparison.json``, ou None s'il est absent ou illisible."""
+    try:
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict) or not isinstance(payload.get("models"), dict):
+        return None
+    return payload
 
 
 def model_results(path: str | Path = COMPARISON_PATH) -> tuple[pd.DataFrame, str | None] | None:
@@ -445,11 +456,10 @@ def model_results(path: str | Path = COMPARISON_PATH) -> tuple[pd.DataFrame, str
     Lit ``reports/models_comparison.json`` (``src/compare_models.py``). Renvoie
     ``None`` si le fichier est absent ou illisible : la page reste affichable.
     """
-    try:
-        payload = json.loads(Path(path).read_text(encoding="utf-8"))
-        models = payload["models"]
-    except (OSError, ValueError, KeyError, TypeError):
+    payload = load_comparison(path)
+    if payload is None:
         return None
+    models = payload["models"]
     rows = [
         {
             "clé": key,

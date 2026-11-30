@@ -124,8 +124,9 @@ def test_model_results_is_none_without_a_readable_file(tmp_path):
     assert app_data.model_results(broken) is None
 
 
-def test_versioned_comparison_designates_xgboost():
+def test_versioned_comparison_designates_the_stacking():
     results = app_data.model_results()
     assert results is not None
     table, best = results
-    assert best == "xgboost" and len(table) == 8
+    assert best == "stacking" and len(table) == 11
+    assert table.iloc[0]["clé"] == "stacking"
