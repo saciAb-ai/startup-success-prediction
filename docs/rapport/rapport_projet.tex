@@ -62,23 +62,49 @@ McNemar, intervalles de confiance par bootstrap). L'ensemble est intégré dans 
 %=====================================================================
 \section{Problématique et objectif}
 %=====================================================================
-\paragraph{Question étudiée.} Parmi les startups historiques ayant connu une acquisition, une introduction en bourse
-(IPO) ou une fermeture, peut-on distinguer leur issue à partir de caractéristiques disponibles au début de leur
-activité ?
+\paragraph{Question étudiée.} Une startup peut être rachetée, introduite en bourse, fermée, ou continuer son
+activité. Le jeu de données Crunchbase utilisé ici rassemble 65\,403 entreprises ; pour 13\,129 d'entre elles,
+l'issue est connue : 6\,968 rachats ou introductions en bourse, 6\,161 fermetures. Les 52\,274 autres sont
+toujours en activité et ne peuvent pas être classées. La question part de ce sous-ensemble : les informations
+disponibles au moment de la création suffisent-elles à distinguer une issue favorable d'une fermeture ?
 
-\paragraph{Objectif.} Fournir à un investisseur ou à un incubateur un \emph{outil exploratoire de comparaison de
-profils} : l'application indique si un profil ressemble davantage, dans cet échantillon historique, aux startups
-rachetées ou cotées, ou aux startups fermées. Elle ne calcule pas une probabilité garantie de succès futur.
+\paragraph{Objectif.} Le projet ne cherche pas à prédire la trajectoire d'une entreprise réelle. Il fournit un
+\emph{outil exploratoire de comparaison de profils} : à partir de six caractéristiques connues à la création,
+l'application Streamlit indique si un profil se rapproche davantage des startups rachetées ou cotées, ou des
+startups fermées de l'échantillon. Un investisseur, un incubateur ou un étudiant peut ainsi situer un dossier
+par rapport à des cas historiques. Le résultat n'est ni une probabilité de succès, ni un conseil d'investissement.
+Le projet a aussi une visée pédagogique : il déroule, sur un cas réel, l'ensemble de la chaîne d'un projet de
+data mining, de l'audit des données à l'application.
 
-\paragraph{Deux précautions de lecture.} D'une part, « succès » est une \emph{convention de classification}
-(acquisition ou IPO), pas une preuve de rentabilité. D'autre part, les startups encore actives sont exclues de la
-classification : les scores sont conditionnels à cette sélection (biais de sélection).
+\paragraph{Ce que le score veut dire.} « Succès » est une convention de classification : une acquisition ou une
+introduction en bourse, pas une preuve de rentabilité. Les startups encore actives étant absentes de
+l'apprentissage, les scores sont conditionnels à cette sélection, ce qui introduit un biais de sélection. La
+couverture de Crunchbase n'est pas exhaustive et les données décrivent un instantané historique : le modèle
+repère des régularités dans cet échantillon, il n'établit pas de causalité et ne dit rien du marché actuel.
+
+\paragraph{Les variables et la fuite de données.} La difficulté principale est d'écarter les informations qui
+n'existeraient pas au moment de la décision. Le financement (montants, nombre de tours, dates de levée) est
+mesuré sur toute la vie de l'entreprise et fortement lié à l'issue ; il est interdit en entrée, et le module de
+découpage refuse explicitement ces colonnes, ce que des tests vérifient. Le mois de création est aussi écarté :
+42,6~\% des dates valent le 1er janvier, car Crunchbase ne connaît souvent que l'année, et cette imprécision
+dépend de l'époque. Il reste six variables : pays, État, région, ville, catégorie principale et année de création.
+Ce choix restreint limite la performance, mais il rend les résultats plus faciles à interpréter et évite de capter
+des informations postérieures à la création.
 
 \paragraph{Démarche.} Le protocole (cible, variables, découpage, critère de choix) a été écrit \emph{avant} tout
-entraînement (\texttt{docs/methodology.md}) et appliqué tel quel. Le rapport suit l'ordre de la démarche :
-données et qualité (sections~\ref{sec:donnees}--\ref{sec:qualite}), exploration (section~\ref{sec:eda}), tests
-d'hypothèses (section~\ref{sec:tests}), survie (section~\ref{sec:survie}), modélisation et choix du modèle final
-(sections~\ref{sec:protocole}--\ref{sec:final}), application (section~\ref{sec:app}).
+entraînement (\texttt{docs/methodology.md}) et appliqué tel quel : cible binaire, découpage stratifié 80/20
+(10\,503 observations pour l'apprentissage, 2\,626 pour le test, graine 42), F1 macro comme critère principal,
+jeu de test conservé hors de toute optimisation. Les modèles comparés vont de la référence Zero-R aux ensembles,
+en passant par KNN, l'arbre de décision, Naive Bayes, la régression logistique, le Random Forest, le SVM,
+XGBoost, AdaBoost et LightGBM. Le critère de choix ne dépend pas de la liste des candidats : il s'applique de
+la même façon à chaque modèle ajouté en cours de projet.
+
+\paragraph{Plan du rapport.} Le rapport suit l'ordre de la démarche : données et qualité
+(sections~\ref{sec:donnees}--\ref{sec:qualite}), exploration (section~\ref{sec:eda}), tests d'hypothèses
+(section~\ref{sec:tests}), survie (section~\ref{sec:survie}), modélisation et choix du modèle final
+(sections~\ref{sec:protocole}--\ref{sec:final}), application (section~\ref{sec:app}), puis reproductibilité et
+limites (sections 11 et 12). Les tableaux et figures sont générés par des scripts à partir du fichier canonique
+et des résultats versionnés ; l'application reprend les mêmes calculs.
 
 %=====================================================================
 \section{Données}\label{sec:donnees}
