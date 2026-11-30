@@ -18,7 +18,7 @@ Autre emplacement : variable d'environnement `STARTUP_DATA_PATH`.
 
 | Page | Contenu |
 |---|---|
-| Dashboard EDA | 1. statistiques descriptives ; 2. valeurs manquantes ; 3. histogrammes + KDE ; 4. fréquences catégorielles ; 5. corrélations (Spearman/Pearson, V de Cramér) ; 6. filtres interactifs (issue, pays, secteur, années) ; 7. tests statistiques (chi-deux secteur × issue avec résidus de Pearson, V de Cramér et sensibilité ; Mann-Whitney sur l'année de création et le financement ; correction de Holm ; limites ; valeurs de référence), recalculés sur la sélection filtrée ; en complément : carte du taux de succès par pays et tendance par année de création |
+| Dashboard EDA | 1. statistiques descriptives ; 2. valeurs manquantes, et leur comparaison entre succès et échecs (chi-deux 2 × 2 par variable) ; 3. histogrammes + KDE ; 4. fréquences catégorielles ; 5. corrélations (Spearman/Pearson, V de Cramér) ; 6. filtres interactifs (issue, pays, secteur, années) ; 7. tests statistiques (chi-deux secteur × issue avec résidus de Pearson, V de Cramér et sensibilité ; Mann-Whitney sur l'année de création et le financement ; correction de Holm ; taux de succès par pays ou par secteur avec intervalle de Wilson à 95 % ; limites ; valeurs de référence), recalculés sur la sélection filtrée ; en complément : carte du taux de succès par pays et tendance par année de création |
 | Analyse de profil | formulaire des variables d'entrée du modèle (`features.FEATURE_COLUMNS`), classe prédite, score, repères historiques, avertissements |
 | À propos | question étudiée, cible, variables, limites |
 
@@ -34,6 +34,7 @@ Autre emplacement : variable d'environnement `STARTUP_DATA_PATH`.
 | `src/ui.py` | thème des graphiques, blocs d'interface, format français des nombres |
 | `src/app_insights.py` | taux de succès par pays et par année de création (testé) |
 | `src/app_inference.py` | tests statistiques de l'onglet 7 et valeurs de référence (sans Streamlit, testé) |
+| `src/app_outcomes.py` | Phase 2 de la passation EDA : intervalles de Wilson par pays / secteur, manquants selon l'issue (sans Streamlit, testé) |
 
 Modules de l'équipe réutilisés sans modification : `data_loader.py`, `features.py`,
 `targets.py`, `splitting.py`.
@@ -50,6 +51,16 @@ Sur l'ensemble labellisé complet, ils reproduisent exactement les valeurs de
 référence (vérifié par `tests/test_app_inference.py`). Si un filtre rend un test
 impossible (une seule classe, moins de deux secteurs après regroupement, groupe
 de moins de deux valeurs), l'onglet affiche un message au lieu d'un résultat.
+
+**Phase 2 de la passation (notebook §15.4-15.7).** `app_outcomes.py` calcule les
+taux de succès par pays et par secteur avec un intervalle de Wilson à 95 % (groupes
+d'au moins 100 startups par défaut, seuil réglable), affichés dans l'onglet
+« Tests statistiques », et la part de manquants de chaque variable parmi les succès
+et parmi les échecs, affichée dans l'onglet « Valeurs manquantes ». Sur l'ensemble
+labellisé complet, les valeurs de ZM sont retrouvées (8 pays et 26 secteurs d'au
+moins 100 startups ; USA 64,4 % [63,4 ; 65,5], Russie 7,7 % [4,6 ; 12,4] ; année
+manquante pour 34,8 % des échecs contre 22,6 % des succès), vérifié par
+`tests/test_app_outcomes.py`.
 
 ## 4. Contrat du modèle final
 
@@ -119,8 +130,8 @@ Depuis la racine du dépôt :
 
 Données synthétiques pour l'essentiel : aucun vrai modèle n'est nécessaire.
 `tests/test_app_smoke.py` exécute réellement l'application (Streamlit AppTest).
-`tests/test_app_inference.py` vérifie aussi les valeurs de référence des tests
-statistiques sur `data/raw/startup_data.csv` ; ces tests sont ignorés si le CSV
+`tests/test_app_inference.py` et `tests/test_app_outcomes.py` vérifient aussi les
+valeurs de référence de ZM sur `data/raw/startup_data.csv` ; ces tests sont ignorés si le CSV
 est absent ou différent.
 
 ## 6. Dépannage
