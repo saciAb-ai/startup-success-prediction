@@ -73,7 +73,9 @@ def _clean(frame: pd.DataFrame) -> pd.DataFrame:
     X = pd.DataFrame(index=frame.index)
     for column in features.CATEGORICAL_FEATURES:
         values = frame[column].astype("object").map(lambda v: v.strip() if isinstance(v, str) else v)
-        X[column] = values.replace({"": np.nan, "-": np.nan}).astype("object")
+        values = values.replace({"": np.nan, "-": np.nan}).astype("object")
+        # pd.NA (colonnes « string » de pandas 2) -> np.nan, seule valeur manquante comprise par scikit-learn.
+        X[column] = values.where(values.notna(), np.nan)
     for column in features.NUMERIC_FEATURES:
         X[column] = pd.to_numeric(frame[column], errors="coerce").astype("float64")
     return X.loc[:, list(features.FEATURE_COLUMNS)]

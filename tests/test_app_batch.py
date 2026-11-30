@@ -33,7 +33,7 @@ def test_semicolon_and_bom_are_supported() -> None:
 
 
 def test_raw_crunchbase_format_uses_the_feature_pipeline(raw_frame) -> None:
-    source = raw_frame.astype(str).replace({"nan": ""})
+    source = raw_frame.astype(object).where(raw_frame.notna(), "").astype(str)
     X, mode = ab.prepare_batch(source)
     expected = features.build_features(raw_frame, max_year=2026)
     assert mode == "Crunchbase brut"
@@ -47,7 +47,7 @@ def test_unusable_files_raise_a_readable_error(content) -> None:
 
 
 def test_predict_batch_and_evaluation(dummy_pipeline, raw_frame) -> None:
-    source = raw_frame.astype(str).replace({"nan": ""})
+    source = raw_frame.astype(object).where(raw_frame.notna(), "").astype(str)
     X, _ = ab.prepare_batch(source)
     predictions = ab.predict_batch(dummy_pipeline, X, source)
     assert len(predictions) == len(source)
@@ -67,3 +67,14 @@ def test_true_target_ignores_operating_and_missing_column() -> None:
     assert ab.true_target(frame).tolist()[:2] == [1, 0]
     assert pd.isna(ab.true_target(frame).iloc[2])
     assert ab.true_target(pd.DataFrame({"x": [1]})) is None
+
+
+def test_pandas_na_becomes_numpy_nan_for_scikit_learn() -> None:
+    """Régression : sous pandas 2, les colonnes « string » portent pd.NA, que scikit-learn refuse."""
+    frame = pd.DataFrame({column: pd.array(["x", pd.NA], dtype="string") for column in features.CATEGORICAL_FEATURES})
+    frame["founding_year"] = ["2010", ""]
+    X = ab._clean(frame)
+    for column in features.CATEGORICAL_FEATURES:
+        value = X[column].iloc[1]
+        assert value is not pd.NA and isinstance(value, float) and np.isnan(value)
+        assert X[column].dtype == object
