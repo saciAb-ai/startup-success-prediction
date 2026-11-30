@@ -1,8 +1,8 @@
-# Comparaison des 8 modeles — protocole commun
+# Comparaison des 11 modeles — protocole commun
 
 > **Classement selon le critere unique du protocole : F1 macro en validation croisee (5 folds, train seulement).** Le score de test ne sert pas a choisir. Decision finale et justification : `docs/final_model_decision.md`.
 
-> Genere par `src/compare_models.py` le 2026-11-30T07:35:49+00:00.
+> Genere par `src/compare_models.py` le 2026-11-30T10:40:26+00:00.
 
 ## 1. Protocole
 
@@ -34,6 +34,9 @@
 | SVM | avances | 0,6997 | 0,7012 | 0,7632 | 0,7049 | 0,7007 | 0,7052 | 0,7007 |
 | XGBoost | ensemblistes | 0,7023 | 0,6993 | 0,7790 | 0,7045 | 0,6991 | 0,7066 | 0,6991 |
 | AdaBoost | ensemblistes | 0,6937 | 0,6798 | 0,7704 | 0,6915 | 0,6823 | 0,7025 | 0,6823 |
+| LightGBM | ensemblistes | 0,7031 | 0,6921 | 0,7799 | 0,6969 | 0,6919 | 0,6980 | 0,6919 |
+| Reg. logistique ElasticNet | lineaires | 0,7007 | 0,6958 | 0,7684 | 0,7034 | 0,6963 | 0,7090 | 0,6963 |
+| Stacking (RF + LightGBM + ElasticNet) | stacking | 0,7071 | 0,7003 | 0,7805 | 0,7053 | 0,7000 | 0,7071 | 0,7000 |
 
 ### Metriques de la classe 0 (fermeture)
 
@@ -47,6 +50,9 @@
 | SVM | 0,7075 | 0,6323 | 0,6678 |
 | XGBoost | 0,7171 | 0,6112 | 0,6599 |
 | AdaBoost | 0,7365 | 0,5333 | 0,6186 |
+| LightGBM | 0,7041 | 0,6104 | 0,6539 |
+| Reg. logistique ElasticNet | 0,7314 | 0,5812 | 0,6477 |
+| Stacking (RF + LightGBM + ElasticNet) | 0,7164 | 0,6153 | 0,6620 |
 
 ### Matrices de confusion (lignes = reel, colonnes = predit)
 
@@ -60,31 +66,38 @@
 | SVM | 779 | 453 | 322 | 1072 |
 | XGBoost | 753 | 479 | 297 | 1097 |
 | AdaBoost | 657 | 575 | 235 | 1159 |
+| LightGBM | 752 | 480 | 316 | 1078 |
+| Reg. logistique ElasticNet | 716 | 516 | 263 | 1131 |
+| Stacking (RF + LightGBM + ElasticNet) | 758 | 474 | 300 | 1094 |
 
 ## 3. Versions
 
-| Bibliotheque | Classiques | Avances | Ensemblistes |
-|---|---|---|---|
-| python | 3.14.10 | 3.14.10 | 3.14.10 |
-| numpy | 2.5.4 | 2.5.4 | 2.5.4 |
-| pandas | 3.1.0 | 3.1.0 | 3.1.0 |
-| scikit-learn | 1.9.1 | 1.9.1 | 1.9.1 |
-| joblib | 1.6.0 | 1.6.0 | 1.6.0 |
-| xgboost | — | — | 3.4.1 |
+| Bibliotheque | Classiques | Avances | Ensemblistes | Stacking |
+|---|---|---|---|---|
+| python | 3.14.10 | 3.14.10 | 3.14.10 | 3.14.10 |
+| numpy | 2.5.4 | 2.5.4 | 2.5.4 | 2.5.4 |
+| pandas | 3.1.0 | 3.1.0 | 3.1.0 | 3.1.0 |
+| scikit-learn | 1.9.1 | 1.9.1 | 1.9.1 | 1.9.1 |
+| joblib | 1.6.0 | 1.6.0 | 1.6.0 | 1.6.0 |
+| xgboost | — | — | 3.4.1 | — |
+| lightgbm | — | — | — | 4.7.0 |
 
 ## 4. Classement (critere unique : F1 macro CV)
 
 | Rang | Modele | F1 macro CV | Ecart-type CV |
 |---|---|---|---|
-| 1 | XGBoost | 0,7023 | 0,0133 |
-| 2 | SVM | 0,6997 | — |
-| 3 | Random Forest | 0,6984 | — |
-| 4 | AdaBoost | 0,6937 | 0,0114 |
-| 5 | Decision Tree | 0,6861 | 0,0139 |
-| 6 | KNN | 0,6844 | 0,0135 |
-| 7 | Gaussian Naive Bayes | 0,6496 | 0,0104 |
+| 1 | Stacking (RF + LightGBM + ElasticNet) | 0,7071 | 0,0148 |
+| 2 | LightGBM | 0,7031 | 0,0132 |
+| 3 | XGBoost | 0,7023 | 0,0133 |
+| 4 | Reg. logistique ElasticNet | 0,7007 | 0,0132 |
+| 5 | SVM | 0,6997 | — |
+| 6 | Random Forest | 0,6984 | — |
+| 7 | AdaBoost | 0,6937 | 0,0114 |
+| 8 | Decision Tree | 0,6861 | 0,0139 |
+| 9 | KNN | 0,6844 | 0,0135 |
+| 10 | Gaussian Naive Bayes | 0,6496 | 0,0104 |
 
-Meilleur modele selon le critere : **XGBoost** (F1 macro CV 0,7023, ecart avec le deuxieme 0,0026).
+Meilleur modele selon le critere : **Stacking (RF + LightGBM + ElasticNet)** (F1 macro CV 0,7071, ecart avec le deuxieme 0,0040).
 
 Les ecarts entre les meilleurs modeles sont faibles (de l'ordre de l'ecart-type entre folds) : le classement est un critere de decision fixe a l'avance, pas une preuve de superiorite significative.
 

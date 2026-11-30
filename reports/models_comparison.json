@@ -1,12 +1,13 @@
 {
   "comparison_status": "ranked_by_cv_f1_macro",
   "decision_document": "docs/final_model_decision.md",
-  "generated_at": "2026-11-30T07:35:49+00:00",
+  "generated_at": "2026-11-30T10:40:26+00:00",
   "generated_by": "src/compare_models.py",
   "source_files": {
     "classical": "reports/cs23_classical_results.json",
     "advanced": "reports/advanced_models_results.json",
-    "ensemble": "reports/cs23_ensemble_results.json"
+    "ensemble": "reports/cs23_ensemble_results.json",
+    "stacking": "reports/stacking_results.json"
   },
   "protocol": {
     "data_path": "data/raw/startup_data.csv",
@@ -39,6 +40,7 @@
       "values": [
         "data/raw/startup_data.csv",
         "data/raw/startup_data.csv",
+        "data/raw/startup_data.csv",
         "data/raw/startup_data.csv"
       ],
       "ok": true
@@ -54,6 +56,14 @@
         "founding_year"
       ],
       "values": [
+        [
+          "country_code",
+          "state_code",
+          "region",
+          "city",
+          "primary_category",
+          "founding_year"
+        ],
         [
           "country_code",
           "state_code",
@@ -95,6 +105,9 @@
         ],
         [
           "founding_month"
+        ],
+        [
+          "founding_month"
         ]
       ],
       "ok": true
@@ -103,6 +116,7 @@
       "name": "critere_cv",
       "expected": "f1_macro",
       "values": [
+        "f1_macro",
         "f1_macro",
         "f1_macro",
         "f1_macro"
@@ -115,6 +129,7 @@
       "values": [
         5,
         5,
+        5,
         5
       ],
       "ok": true
@@ -123,6 +138,7 @@
       "name": "graine",
       "expected": 42,
       "values": [
+        42,
         42,
         42,
         42
@@ -135,6 +151,7 @@
       "values": [
         65403,
         65403,
+        65403,
         65403
       ],
       "ok": true
@@ -143,6 +160,7 @@
       "name": "effectif_kept_rows",
       "expected": 13129,
       "values": [
+        13129,
         13129,
         13129,
         13129
@@ -155,6 +173,7 @@
       "values": [
         10503,
         10503,
+        10503,
         10503
       ],
       "ok": true
@@ -163,6 +182,7 @@
       "name": "effectif_test_rows",
       "expected": 2626,
       "values": [
+        2626,
         2626,
         2626,
         2626
@@ -193,6 +213,14 @@
       "scikit-learn": "1.9.1",
       "joblib": "1.6.0",
       "xgboost": "3.4.1"
+    },
+    "stacking": {
+      "python": "3.14.10",
+      "numpy": "2.5.4",
+      "pandas": "3.1.0",
+      "scikit-learn": "1.9.1",
+      "joblib": "1.6.0",
+      "lightgbm": "4.7.0"
     },
     "versions_comparable": true
   },
@@ -481,12 +509,135 @@
       ],
       "n_train": 10503,
       "n_test": 2626
+    },
+    "lightgbm": {
+      "display_name": "LightGBM",
+      "group": "ensemblistes",
+      "best_params": {
+        "learning_rate": 0.03,
+        "min_child_samples": 50,
+        "n_estimators": 400,
+        "num_leaves": 31
+      },
+      "cv_f1_macro": 0.7030992341662167,
+      "cv_f1_std": 0.013208025658815644,
+      "cv_balanced_accuracy": null,
+      "cv_balanced_std": null,
+      "test": {
+        "accuracy": 0.6968773800456969,
+        "balanced_accuracy": 0.6918519070599415,
+        "precision_macro": 0.6980162793940181,
+        "recall_macro": 0.6918519070599415,
+        "f1_macro": 0.6921326735006481,
+        "roc_auc": 0.7798525452309526,
+        "precision_fermeture": 0.704119850187266,
+        "recall_fermeture": 0.6103896103896104,
+        "f1_fermeture": 0.6539130434782608
+      },
+      "confusion_matrix": [
+        [
+          752,
+          480
+        ],
+        [
+          316,
+          1078
+        ]
+      ],
+      "n_train": 10503,
+      "n_test": 2626
+    },
+    "logreg_elasticnet": {
+      "display_name": "Reg. logistique ElasticNet",
+      "group": "lineaires",
+      "best_params": {
+        "C": 0.1,
+        "l1_ratio": 0.5
+      },
+      "cv_f1_macro": 0.7007109350890354,
+      "cv_f1_std": 0.013155345011019495,
+      "cv_balanced_accuracy": null,
+      "cv_balanced_std": null,
+      "test": {
+        "accuracy": 0.7033511043412034,
+        "balanced_accuracy": 0.6962515604911588,
+        "precision_macro": 0.70903081282525,
+        "recall_macro": 0.6962515604911588,
+        "f1_macro": 0.6957525011336847,
+        "roc_auc": 0.7683552772550262,
+        "precision_fermeture": 0.7313585291113381,
+        "recall_fermeture": 0.5811688311688312,
+        "f1_fermeture": 0.6476707372229761
+      },
+      "confusion_matrix": [
+        [
+          716,
+          516
+        ],
+        [
+          263,
+          1131
+        ]
+      ],
+      "n_train": 10503,
+      "n_test": 2626
+    },
+    "stacking": {
+      "display_name": "Stacking (RF + LightGBM + ElasticNet)",
+      "group": "stacking",
+      "best_params": {
+        "random_forest": {
+          "max_depth": null,
+          "min_samples_leaf": 2,
+          "n_estimators": 200
+        },
+        "lightgbm": {
+          "learning_rate": 0.03,
+          "min_child_samples": 50,
+          "n_estimators": 400,
+          "num_leaves": 31
+        },
+        "logreg_elasticnet": {
+          "C": 0.1,
+          "l1_ratio": 0.5
+        }
+      },
+      "cv_f1_macro": 0.707101463328521,
+      "cv_f1_std": 0.014787614305086995,
+      "cv_balanced_accuracy": null,
+      "cv_balanced_std": null,
+      "test": {
+        "accuracy": 0.7052551408987052,
+        "balanced_accuracy": 0.7000258529132274,
+        "precision_macro": 0.707075103198179,
+        "recall_macro": 0.7000258529132274,
+        "f1_macro": 0.7003494039492966,
+        "roc_auc": 0.7804732480575378,
+        "precision_fermeture": 0.7164461247637051,
+        "recall_fermeture": 0.6152597402597403,
+        "f1_fermeture": 0.6620087336244541
+      },
+      "confusion_matrix": [
+        [
+          758,
+          474
+        ],
+        [
+          300,
+          1094
+        ]
+      ],
+      "n_train": 10503,
+      "n_test": 2626
     }
   },
   "selection": {
     "criterion": "cv_f1_macro",
     "ranking": [
+      "stacking",
+      "lightgbm",
       "xgboost",
+      "logreg_elasticnet",
       "svm",
       "random_forest",
       "adaboost",
@@ -494,8 +645,8 @@
       "knn",
       "naive_bayes"
     ],
-    "best": "xgboost",
-    "best_cv_f1_macro": 0.7023177858558094,
-    "gap_to_second": 0.002648441155061021
+    "best": "stacking",
+    "best_cv_f1_macro": 0.707101463328521,
+    "gap_to_second": 0.004002229162304305
   }
 }

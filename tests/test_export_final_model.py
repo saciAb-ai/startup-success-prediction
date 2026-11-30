@@ -179,3 +179,25 @@ def test_ensemble_pipeline_uses_recorded_params_and_respects_the_contract(
     prediction = models.predict_profile(loaded, models.make_input_frame({"founding_year": 2010}))
     assert prediction.score_kind == "probability"
     assert 0.0 <= prediction.score <= 1.0
+
+
+def test_stacking_pipeline_from_recorded_params_respects_the_contract(tmp_path: Path) -> None:
+    pytest.importorskip("lightgbm")
+    params = {
+        "random_forest": {"n_estimators": 10, "min_samples_leaf": 2},
+        "lightgbm": {"n_estimators": 10, "num_leaves": 7},
+        "logreg_elasticnet": {"C": 0.5, "l1_ratio": 0.5},
+    }
+    assert efm.default_results_path("stacking") == Path(efm.DEFAULT_STACKING_RESULTS)
+    pipeline = efm.build_untrained_pipeline("stacking", params)
+    X, y = make_training_data(n_rows=300, seed=6)
+    pipeline.fit(X, y)
+    output = efm.export_pipeline(
+        pipeline,
+        tmp_path / "final_pipeline.joblib",
+        efm.build_metadata("stacking", params, {}, DATASET, final=True, cv_f1_macro=0.7),
+    )
+    loaded = models.load_model(output)
+    assert loaded.metadata["cv_f1_macro"] == 0.7
+    prediction = models.predict_profile(loaded, models.make_input_frame({"founding_year": 2010}))
+    assert prediction.score_kind == "probability"
