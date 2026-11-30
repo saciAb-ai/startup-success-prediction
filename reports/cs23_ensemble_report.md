@@ -23,8 +23,8 @@
 
 | Modele | Meilleurs parametres | F1 macro (CV) | Bal. acc. (CV) | F1 macro (test) | Bal. acc. (test) | Accuracy (test) | ROC-AUC (test) | Duree (s) |
 |---|---|---|---|---|---|---|---|---|
-| xgboost | colsample_bytree=1.0, learning_rate=0.1, max_depth=3, n_estimators=400, subsample=0.8 | 0.7029 +/- 0.0124 | 0.7026 +/- 0.0122 | 0.6989 | 0.6988 | 0.7049 | 0.7774 | 71.4 |
-| adaboost | estimator__max_depth=3, learning_rate=0.5, n_estimators=200 | 0.6937 +/- 0.0114 | 0.6949 +/- 0.0112 | 0.6798 | 0.6823 | 0.6915 | 0.7704 | 670.3 |
+| xgboost | colsample_bytree=1.0, learning_rate=0.05, max_depth=6, n_estimators=400, subsample=0.8 | 0.7023 +/- 0.0133 | 0.7019 +/- 0.0132 | 0.6993 | 0.6991 | 0.7045 | 0.7790 | 62.2 |
+| adaboost | estimator__max_depth=3, learning_rate=0.5, n_estimators=200 | 0.6937 +/- 0.0114 | 0.6949 +/- 0.0112 | 0.6798 | 0.6823 | 0.6915 | 0.7704 | 679.5 |
 
 ## Comparaison
 
@@ -36,17 +36,17 @@
 | Modele | F1 macro (CV) | F1 macro (test) | ROC-AUC (test) |
 |---|---|---|---|
 | zero_r | - | 0.3468 | 0.5000 |
-| knn | 0.6847 | 0.6806 | 0.7517 |
-| decision_tree | 0.6856 | 0.6872 | 0.7548 |
+| knn | 0.6844 | 0.6720 | 0.7492 |
+| decision_tree | 0.6861 | 0.6872 | 0.7548 |
 | naive_bayes | 0.6496 | 0.6372 | 0.6756 |
 
 ## Versions
 
-- python : 3.13.9
-- numpy : 2.1.3
-- pandas : 2.2.3
-- scikit-learn : 1.6.1
-- joblib : 1.4.2
+- python : 3.14.10
+- numpy : 2.5.4
+- pandas : 3.1.0
+- scikit-learn : 1.9.1
+- joblib : 1.6.0
 - xgboost : 3.4.1
 
 ## Rappel methodologique

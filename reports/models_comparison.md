@@ -1,8 +1,8 @@
-# Comparaison des six modeles — protocole commun
+# Comparaison des 8 modeles — protocole commun
 
-> **Statut : comparaison informative, non validee.** Le modele final n'est pas designe ici : le choix et la validation appartiennent a SA.
+> **Classement selon le critere unique du protocole : F1 macro en validation croisee (5 folds, train seulement).** Le score de test ne sert pas a choisir. Decision finale et justification : `docs/final_model_decision.md`.
 
-> Genere par `src/compare_models.py` le 2026-11-10T18:47:36+00:00.
+> Genere par `src/compare_models.py` le 2026-11-30T07:35:49+00:00.
 
 ## 1. Protocole
 
@@ -27,49 +27,66 @@
 | Modele | Famille | F1 macro CV | F1 macro test | ROC-AUC | Accuracy | Accuracy equilibree | Precision macro | Rappel macro |
 |---|---|---|---|---|---|---|---|---|
 | Zero-R | classiques | — | 0,3468 | 0,5000 | 0,5308 | 0,5000 | 0,2654 | 0,5000 |
-| KNN | classiques | 0,6847 | 0,6806 | 0,7517 | 0,6908 | 0,6824 | 0,6990 | 0,6824 |
-| Decision Tree | classiques | 0,6856 | 0,6872 | 0,7548 | 0,6908 | 0,6868 | 0,6905 | 0,6868 |
+| KNN | classiques | 0,6844 | 0,6720 | 0,7492 | 0,6816 | 0,6736 | 0,6878 | 0,6736 |
+| Decision Tree | classiques | 0,6861 | 0,6872 | 0,7548 | 0,6908 | 0,6868 | 0,6905 | 0,6868 |
 | Gaussian Naive Bayes | classiques | 0,6496 | 0,6372 | 0,6756 | 0,6379 | 0,6376 | 0,6372 | 0,6376 |
 | Random Forest | avances | 0,6984 | 0,6984 | 0,7764 | 0,7011 | 0,6979 | 0,7004 | 0,6979 |
 | SVM | avances | 0,6997 | 0,7012 | 0,7632 | 0,7049 | 0,7007 | 0,7052 | 0,7007 |
+| XGBoost | ensemblistes | 0,7023 | 0,6993 | 0,7790 | 0,7045 | 0,6991 | 0,7066 | 0,6991 |
+| AdaBoost | ensemblistes | 0,6937 | 0,6798 | 0,7704 | 0,6915 | 0,6823 | 0,7025 | 0,6823 |
 
 ### Metriques de la classe 0 (fermeture)
 
 | Modele | Precision | Rappel | F1 |
 |---|---|---|---|
 | Zero-R | 0,0000 | 0,0000 | 0,0000 |
-| KNN | 0,7268 | 0,5463 | 0,6237 |
+| KNN | 0,7097 | 0,5438 | 0,6158 |
 | Decision Tree | 0,6888 | 0,6218 | 0,6536 |
 | Gaussian Naive Bayes | 0,6097 | 0,6339 | 0,6216 |
 | Random Forest | 0,6949 | 0,6469 | 0,6700 |
 | SVM | 0,7075 | 0,6323 | 0,6678 |
+| XGBoost | 0,7171 | 0,6112 | 0,6599 |
+| AdaBoost | 0,7365 | 0,5333 | 0,6186 |
 
 ### Matrices de confusion (lignes = reel, colonnes = predit)
 
 | Modele | 0 / 0 | 0 / 1 | 1 / 0 | 1 / 1 |
 |---|---|---|---|---|
 | Zero-R | 0 | 1232 | 0 | 1394 |
-| KNN | 673 | 559 | 253 | 1141 |
+| KNN | 670 | 562 | 274 | 1120 |
 | Decision Tree | 766 | 466 | 346 | 1048 |
 | Gaussian Naive Bayes | 781 | 451 | 500 | 894 |
 | Random Forest | 797 | 435 | 350 | 1044 |
 | SVM | 779 | 453 | 322 | 1072 |
+| XGBoost | 753 | 479 | 297 | 1097 |
+| AdaBoost | 657 | 575 | 235 | 1159 |
 
 ## 3. Versions
 
-| Bibliotheque | Classiques | Avances |
-|---|---|---|
-| python | 3.13.9 | — |
-| numpy | 2.1.3 | — |
-| pandas | 2.2.3 | — |
-| scikit-learn | 1.6.1 | — |
-| joblib | 1.4.2 | — |
+| Bibliotheque | Classiques | Avances | Ensemblistes |
+|---|---|---|---|
+| python | 3.14.10 | 3.14.10 | 3.14.10 |
+| numpy | 2.5.4 | 2.5.4 | 2.5.4 |
+| pandas | 3.1.0 | 3.1.0 | 3.1.0 |
+| scikit-learn | 1.9.1 | 1.9.1 | 1.9.1 |
+| joblib | 1.6.0 | 1.6.0 | 1.6.0 |
+| xgboost | — | — | 3.4.1 |
 
-> ⚠️ Les deux sources n'ont pas ete produites avec les memes versions de bibliotheques (ou les versions avancees ne sont pas enregistrees). Pour une comparaison stricte, rejouer les deux modules dans le meme environnement avant la decision finale.
+## 4. Classement (critere unique : F1 macro CV)
 
-## 4. Lecture
+| Rang | Modele | F1 macro CV | Ecart-type CV |
+|---|---|---|---|
+| 1 | XGBoost | 0,7023 | 0,0133 |
+| 2 | SVM | 0,6997 | — |
+| 3 | Random Forest | 0,6984 | — |
+| 4 | AdaBoost | 0,6937 | 0,0114 |
+| 5 | Decision Tree | 0,6861 | 0,0139 |
+| 6 | KNN | 0,6844 | 0,0135 |
+| 7 | Gaussian Naive Bayes | 0,6496 | 0,0104 |
 
-Ce tableau ne tranche pas : il rassemble les six modeles sur le meme CSV, le meme split et le meme critere CV `f1_macro`. La decision du modele final revient a SA, apres verification des versions et du protocole.
+Meilleur modele selon le critere : **XGBoost** (F1 macro CV 0,7023, ecart avec le deuxieme 0,0026).
+
+Les ecarts entre les meilleurs modeles sont faibles (de l'ordre de l'ecart-type entre folds) : le classement est un critere de decision fixe a l'avance, pas une preuve de superiorite significative.
 
 Regeneration :
 
