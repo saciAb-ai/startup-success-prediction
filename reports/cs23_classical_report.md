@@ -48,6 +48,7 @@ Resultats rejoues le 2026-11-30 dans le meme environnement que les modeles avanc
 
 ## Rappel methodologique
 
+- Relecture CS23 (2026-11-30) : les quatre modeles, leurs hyperparametres et leurs matrices de confusion ci-dessus concordent avec `docs/rapport/tables/benchmark.tex`, `hyperparametres.tex` et `confusions.tex` (KNN : `n_neighbors=51` apres le rejeu dans l'environnement unique).
 - Les hyperparametres sont choisis uniquement sur le train, en CV 5 folds.
 - Le jeu de test n'est utilise qu'une seule fois, apres la CV, pour l'evaluation finale.
 - Le preprocesseur est ajuste dans chaque fold : aucune fuite de donnees.

@@ -28,8 +28,9 @@
 
 ## Comparaison
 
-- Meilleur modele ensemble en CV (f1_macro) : **xgboost**
-- Meilleur modele ensemble sur le test (F1 macro) : **xgboost**
+- Meilleur des deux modeles ensemble implements par CS23 (XGBoost et AdaBoost) en CV (f1_macro) : **xgboost**
+- Meilleur des deux modeles ensemble implements par CS23 sur le test (F1 macro) : **xgboost**
+- Precision apres relecture (2026-11-30) : ce classement est limite aux deux modeles de CS23. Dans le benchmark general des 11 modeles (`docs/rapport/tables/benchmark.tex`, section 8 du rapport), LightGBM (0,7031) et le Stacking (0,7071) devancent XGBoost (0,7023) en validation croisee ; sur le test, seul le Stacking (0,7003) depasse XGBoost (0,6993). Le modele final retenu pour le projet reste le Stacking (section 9).
 
 ### Mise en perspective (modeles classiques de CS23)
 
