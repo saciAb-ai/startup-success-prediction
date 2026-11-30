@@ -1,6 +1,6 @@
 # Rapport scientifique
 
-Le rapport final est **[`docs/Rapport_Projet.pdf`](Rapport_Projet.pdf)** (19 pages), rédigé en LaTeX.
+Le rapport final est **[`docs/Rapport_Projet.pdf`](Rapport_Projet.pdf)** (23 pages), rédigé en LaTeX.
 
 | Élément | Emplacement |
 |---|---|
