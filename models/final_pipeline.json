@@ -1,6 +1,6 @@
 {
-  "model_key": "xgboost",
-  "model_name": "XGBoost",
+  "model_key": "stacking",
+  "model_name": "Stacking (Random Forest + LightGBM + ElasticNet)",
   "export_status": "final_team_model",
   "decision_document": "docs/final_model_decision.md",
   "trained_by": "RSD17",
@@ -14,22 +14,33 @@
     "founding_year"
   ],
   "best_params": {
-    "colsample_bytree": 1.0,
-    "learning_rate": 0.05,
-    "max_depth": 6,
-    "n_estimators": 400,
-    "subsample": 0.8
+    "random_forest": {
+      "max_depth": null,
+      "min_samples_leaf": 2,
+      "n_estimators": 200
+    },
+    "lightgbm": {
+      "learning_rate": 0.03,
+      "min_child_samples": 50,
+      "n_estimators": 400,
+      "num_leaves": 31
+    },
+    "logreg_elasticnet": {
+      "C": 0.1,
+      "l1_ratio": 0.5
+    }
   },
+  "cv_f1_macro": 0.707101463328521,
   "test_metrics": {
-    "accuracy": 0.7044935262757045,
-    "balanced_accuracy": 0.6990726723061731,
-    "precision_macro": 0.7066044234952864,
-    "recall_macro": 0.6990726723061731,
-    "f1_macro": 0.6993339766345901,
-    "precision_fermeture": 0.7171428571428572,
-    "recall_fermeture": 0.6112012987012987,
-    "f1_fermeture": 0.6599474145486416,
-    "roc_auc": 0.7790047560043973
+    "accuracy": 0.7052551408987052,
+    "balanced_accuracy": 0.7000258529132274,
+    "precision_macro": 0.707075103198179,
+    "recall_macro": 0.7000258529132274,
+    "f1_macro": 0.7003494039492966,
+    "precision_fermeture": 0.7164461247637051,
+    "recall_fermeture": 0.6152597402597403,
+    "f1_fermeture": 0.6620087336244541,
+    "roc_auc": 0.7804732480575378
   },
   "dataset": {
     "raw_rows": 65403,
@@ -38,5 +49,5 @@
     "test_rows": 2626,
     "positive_share": 0.5307334907456775
   },
-  "exported_at": "2026-11-30T07:36:57+00:00"
+  "exported_at": "2026-11-30T10:17:36+00:00"
 }

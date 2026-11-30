@@ -4,12 +4,13 @@
 > Le contrat d'intégration est défini dans `docs/app_integration.md` et vérifié
 > par `src/models.py`.
 
-> ✅ **Mise à jour du 2026-11-30 : le modèle final est XGBoost.**
-> Le tableau comparatif des 8 modèles (6 imposés + XGBoost et AdaBoost), rejoué
-> dans un environnement unique, classe XGBoost premier selon le critère F1 macro
-> en validation croisée. Décision et justification :
+> ✅ **Mise à jour du 2026-11-30 : le modèle final est le Stacking**
+> (Random Forest + LightGBM + régression logistique ElasticNet). Le tableau
+> comparatif des 11 modèles, rejoué dans un environnement unique, le classe premier
+> selon le critère F1 macro en validation croisée. Décision et justification :
 > [`final_model_decision.md`](final_model_decision.md). Le script gère désormais
-> `random_forest`, `svm`, `xgboost` et `adaboost` ; l'option `--final` marque le
+> `random_forest`, `svm`, `xgboost`, `adaboost`, `lightgbm`, `logreg_elasticnet` et
+> `stacking` ; l'option `--final` marque le
 > fichier `export_status = final_team_model`. Sans `--final`, le fichier reste un
 > candidat (`candidate_not_validated`), comme décrit ci-dessous.
 
@@ -150,10 +151,10 @@ C'est une **décision d'équipe**, pas une décision technique :
 Dans les deux cas, le fichier doit être produit avec la **même version de
 scikit-learn** que l'application.
 
-**Décision (2026-11-30, accord de SA) : le pipeline final XGBoost
-(`models/final_pipeline.joblib`, ≈ 290 Ko) et ses métadonnées sont versionnés**,
+**Décision (2026-11-30, accord du chef d'équipe IASD23) : le modèle final Stacking
+(`models/final_pipeline.joblib`, ≈ 5,9 Mo) et ses métadonnées sont versionnés**,
 pour que l'application fonctionne dès le clonage. Commande de régénération :
-`python src/export_final_model.py --model xgboost --final`.
+`python src/export_final_model.py --model stacking --final`.
 
 ---
 
@@ -161,6 +162,7 @@ pour que l'application fonctionne dès le clonage. Commande de régénération :
 
 Le script gère `random_forest` et `svm` (hyperparamètres lus dans
 `reports/advanced_models_results.json`) ainsi que `xgboost` et `adaboost`
-(hyperparamètres lus dans `reports/cs23_ensemble_results.json`, ajout du
-2026-11-30). Les modèles classiques (Zero-R, KNN, Decision Tree, Naïve Bayes)
+(hyperparamètres lus dans `reports/cs23_ensemble_results.json`), et
+`lightgbm`, `logreg_elasticnet` et `stacking` (hyperparamètres lus dans
+`reports/stacking_results.json`), ajouts du 2026-11-30. Les modèles classiques (Zero-R, KNN, Decision Tree, Naïve Bayes)
 ne sont pas exportables : aucun n'est retenu.
