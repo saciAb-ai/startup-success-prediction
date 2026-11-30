@@ -299,9 +299,9 @@ def _no_model(model_file: Path) -> None:
     with st.container(border=True):
         st.markdown("##### :material/checklist: Ce qui activera cette page")
         steps = (
-            ":material/model_training: L'équipe entraîne et compare les 8 modèles.",
+            ":material/model_training: L'équipe entraîne et compare les 11 modèles.",
             ":material/verified: Le meilleur selon le F1 macro de validation croisée est exporté.",
-            ":material/upload_file: `python src/export_final_model.py --model xgboost --final` recrée le fichier.",
+            ":material/upload_file: `python src/export_final_model.py --model stacking --final` recrée le fichier.",
         )
         for column, text in zip(st.columns(3), steps):
             column.markdown(text)
