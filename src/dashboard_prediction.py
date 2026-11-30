@@ -31,10 +31,13 @@ LOCATION_FIELDS = (
     ("city", "Ville", ("country_code", "region")),
 )
 METADATA_FIELDS = (
+    ("exported_at", "Exporté le"),
     ("trained_at", "Entraîné le"),
     ("trained_by", "Préparé par (code étudiant)"),
     ("sklearn_version", "Version de scikit-learn"),
 )
+FINAL_STATUS = "final_team_model"
+CANDIDATE_STATUS = "candidate_not_validated"
 RESULT_KEY = "profile_last_analysis"
 CURRENT_YEAR = pd.Timestamp.today().year
 READING_GUIDE = """
@@ -125,6 +128,17 @@ def _profile_form(frame: pd.DataFrame) -> tuple[dict, list[str]]:
 
 def _model_card(loaded: models.LoadedModel) -> None:
     """Informations sur le modèle chargé (métadonnées facultatives)."""
+    status = loaded.metadata.get("export_status")
+    if status == FINAL_STATUS:
+        st.caption(
+            f":material/verified: Modèle final retenu par l'équipe : **{loaded.name}** "
+            "(choisi sur le F1 macro de validation croisée, voir docs/final_model_decision.md)."
+        )
+    elif status == CANDIDATE_STATUS:
+        st.warning(
+            f"{loaded.name} est un modèle **candidat**, pas le modèle final retenu par l'équipe.",
+            icon=":material/science:",
+        )
     with st.expander(f"Modèle utilisé : {loaded.name}", icon=":material/model_training:"):
         st.markdown(f"Fichier : `{app_data.relative_to_project(loaded.path)}`")
         for key, text in METADATA_FIELDS:

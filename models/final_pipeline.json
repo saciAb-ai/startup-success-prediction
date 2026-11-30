@@ -1,0 +1,42 @@
+{
+  "model_key": "xgboost",
+  "model_name": "XGBoost",
+  "export_status": "final_team_model",
+  "decision_document": "docs/final_model_decision.md",
+  "trained_by": "RSD17",
+  "sklearn_version": "1.9.1",
+  "features": [
+    "country_code",
+    "state_code",
+    "region",
+    "city",
+    "primary_category",
+    "founding_year"
+  ],
+  "best_params": {
+    "colsample_bytree": 1.0,
+    "learning_rate": 0.05,
+    "max_depth": 6,
+    "n_estimators": 400,
+    "subsample": 0.8
+  },
+  "test_metrics": {
+    "accuracy": 0.7044935262757045,
+    "balanced_accuracy": 0.6990726723061731,
+    "precision_macro": 0.7066044234952864,
+    "recall_macro": 0.6990726723061731,
+    "f1_macro": 0.6993339766345901,
+    "precision_fermeture": 0.7171428571428572,
+    "recall_fermeture": 0.6112012987012987,
+    "f1_fermeture": 0.6599474145486416,
+    "roc_auc": 0.7790047560043973
+  },
+  "dataset": {
+    "raw_rows": 65403,
+    "kept_rows": 13129,
+    "train_rows": 10503,
+    "test_rows": 2626,
+    "positive_share": 0.5307334907456775
+  },
+  "exported_at": "2026-11-30T07:36:57+00:00"
+}
