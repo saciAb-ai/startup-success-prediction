@@ -28,10 +28,11 @@ def dataset_csv(tmp_path, raw_frame, monkeypatch):
 
 def _run_app(page: str | None = None) -> AppTest:
     app = AppTest.from_file(str(APP_PATH), default_timeout=120)
-    app.run()
     if page is not None:
-        app.sidebar.radio[0].set_value(page)
-        app.run()
+        # Navigation par l'état de session (clé du menu) : fonctionne avec toutes les
+        # versions de Streamlit ; ``radio.set_value`` échoue avec AppTest 1.45.
+        app.session_state["nav_page"] = page
+    app.run()
     return app
 
 
