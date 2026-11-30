@@ -56,6 +56,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import platform
 import sys
 import time
 from pathlib import Path
@@ -507,10 +508,26 @@ def run_experiment(
             "random_state": RANDOM_STATE,
             "max_year": max_year,
             "limit": limit,
-            "data_path": str(path),
+            "data_path": Path(path).as_posix(),
         },
         "dataset": audit,
+        "versions": library_versions(),
         "models": models,
+    }
+
+
+def library_versions() -> dict[str, str]:
+    """Versions des bibliotheques, pour comparer les sources entre elles."""
+    import joblib
+    import pandas
+    import sklearn
+
+    return {
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "pandas": pandas.__version__,
+        "scikit-learn": sklearn.__version__,
+        "joblib": joblib.__version__,
     }
 
 

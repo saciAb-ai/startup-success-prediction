@@ -23,26 +23,28 @@
 | Modele | Meilleurs parametres | F1 macro (CV) | Bal. acc. (CV) | F1 macro (test) | Bal. acc. (test) | Accuracy (test) | ROC-AUC (test) | Duree (s) |
 |---|---|---|---|---|---|---|---|---|
 | Zero-R | - (aucun reglage) | - | - | 0.3468 | 0.5000 | 0.5308 | 0.5000 | - |
-| KNN | n_neighbors=201, weights=uniform | 0.6847 +/- 0.0106 | 0.6857 +/- 0.0134 | 0.6806 | 0.6824 | 0.6908 | 0.7517 | 22.9 |
-| Decision Tree | criterion=gini, max_depth=20, min_samples_split=2, min_samples_leaf=10, class_weight=balanced | 0.6856 +/- 0.0145 | 0.6854 +/- 0.0144 | 0.6872 | 0.6868 | 0.6908 | 0.7548 | 309.3 |
-| Naive Bayes | var_smoothing=1e-05 | 0.6496 +/- 0.0104 | 0.6501 +/- 0.0101 | 0.6372 | 0.6376 | 0.6379 | 0.6756 | 3.8 |
+| KNN | n_neighbors=51, weights=uniform | 0.6844 +/- 0.0135 | 0.6821 +/- 0.0138 | 0.6720 | 0.6736 | 0.6816 | 0.7492 | 18.4 |
+| Decision Tree | criterion=gini, max_depth=20, min_samples_split=2, min_samples_leaf=10, class_weight=balanced | 0.6861 +/- 0.0139 | 0.6859 +/- 0.0137 | 0.6872 | 0.6868 | 0.6908 | 0.7548 | 249.1 |
+| Naive Bayes | var_smoothing=1e-05 | 0.6496 +/- 0.0104 | 0.6501 +/- 0.0101 | 0.6372 | 0.6376 | 0.6379 | 0.6756 | 3.6 |
 
 ## Matrices de confusion (test)
 
 | Modele | TN | FP | FN | TP |
 |---|---|---|---|---|
 | Zero-R | 0 | 1232 | 0 | 1394 |
-| KNN | 673 | 559 | 253 | 1141 |
+| KNN | 670 | 562 | 274 | 1120 |
 | Decision Tree | 766 | 466 | 346 | 1048 |
 | Naive Bayes | 781 | 451 | 500 | 894 |
 
 ## Versions
 
-- Python : 3.13.9
-- numpy : 2.1.3
-- pandas : 2.2.3
-- scikit-learn : 1.6.1
-- joblib : 1.4.2
+- Python : 3.14.10
+- numpy : 2.5.4
+- pandas : 3.1.0
+- scikit-learn : 1.9.1
+- joblib : 1.6.0
+
+Resultats rejoues le 2026-11-30 dans le meme environnement que les modeles avances et ensemblistes, pour une comparaison stricte. Seul KNN change : avec ces versions, `n_neighbors=51` devance de tres peu `n_neighbors=201` en CV (F1 macro 0.6844 ; ancien passage 0.6847 avec k=201), un ecart bien inferieur a l'ecart-type entre folds (0.0135). Les autres modeles sont identiques au precedent passage (scikit-learn 1.6.1).
 
 ## Rappel methodologique
 
