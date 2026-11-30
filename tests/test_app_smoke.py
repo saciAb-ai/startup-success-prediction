@@ -72,3 +72,21 @@ def test_profile_page_with_model(dataset_csv, tmp_path, monkeypatch, dummy_pipel
     app.button[0].click().run()
     assert not app.exception
     assert len(app.metric) >= 2
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [("final_team_model", "Modèle final retenu"), ("candidate_not_validated", "candidat")],
+)
+def test_profile_page_shows_the_model_status(dataset_csv, tmp_path, monkeypatch, dummy_pipeline, status, expected):
+    model_file = tmp_path / "final_pipeline.joblib"
+    joblib.dump(dummy_pipeline, model_file)
+    model_file.with_suffix(".json").write_text(
+        json.dumps({"model_name": "Pipeline de test", "export_status": status}), encoding="utf-8"
+    )
+    monkeypatch.setenv("STARTUP_MODEL_PATH", str(model_file))
+
+    app = _run_app(PAGE_PREDICTION)
+    assert not app.exception
+    texts = [element.value for element in (*app.caption, *app.warning)]
+    assert any(expected in text for text in texts)
