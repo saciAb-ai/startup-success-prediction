@@ -1,0 +1,650 @@
+% Rapport du mini-projet Data Mining — équipe PROJ-IASD23
+% Compilation (depuis docs/rapport/) :
+%   python ../../docs/rapport/make_figures.py && python ../../docs/rapport/make_tables.py
+%   pdflatex rapport_projet.tex && pdflatex rapport_projet.tex
+% (ou : python docs/rapport/build.py depuis la racine du dépôt)
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{babel}
+\babelprovide[import,main]{french}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{tabularx}
+\usepackage{adjustbox}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Prédiction de l'issue des startups -- Rapport PROJ-IASD23},pdfauthor={Équipe PROJ-IASD23 (IASD23, CS23, CS28, CS30, RSD16, RSD17)},pdfsubject={Mini-projet de Data Mining}}
+
+\graphicspath{{figures/}}
+\setlist{itemsep=2pt,topsep=3pt}
+\captionsetup{font=small,labelfont=bf}
+\newcommand{\tablesrc}[1]{\adjustbox{max width=\linewidth}{\input{tables/#1.tex}}}
+\emergencystretch=2em
+\newcommand{\NbTests}{256}
+
+\title{\textbf{Prédiction de l'issue des startups\\à partir de leurs caractéristiques initiales}\\[6pt]
+\large Mini-projet de Data Mining --- classification supervisée}
+\author{Équipe PROJ-IASD23\\[3pt]
+\small IASD23 (chef d'équipe) \quad CS23 \quad CS28 \quad CS30 \quad RSD16 \quad RSD17}
+\date{Décembre 2026 --- Data Mining 2026/2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent Parmi les startups historiques de Crunchbase qui ont été rachetées, introduites en bourse ou fermées,
+peut-on distinguer leur issue à partir de six caractéristiques connues à leur création (pays, État, région, ville,
+secteur, année de création) ? Sur 13\,129 startups labellisées, nous contrôlons la qualité des données, conduisons
+une analyse exploratoire et neuf familles de tests d'hypothèses (Shapiro-Wilk, $\chi^2$, Mann-Whitney,
+Kruskal-Wallis, ANOVA, Levene, correction de Holm, intervalles de Wilson, log-rank), puis comparons onze modèles
+selon un protocole unique fixé à l'avance (découpage 80/20 stratifié, validation croisée à 5 plis sur le train,
+critère F1 macro). Le modèle final est un \textbf{méta-modèle Stacking} (Random Forest, LightGBM et régression
+logistique ElasticNet) : F1 macro 0,7071 en validation croisée, 0,7003 sur le test, ROC-AUC 0,7805. Une analyse de
+survie de Kaplan-Meier montre que les startups ayant levé davantage de fonds ferment moins souvent (log-rank
+$p\approx10^{-126}$). Le plafond d'environ 0,70 de F1 macro reflète le peu d'information contenue dans six variables
+connues à la création ; l'ensemble est intégré dans une application Streamlit locale.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Problématique et objectif}
+%=====================================================================
+\paragraph{Question étudiée.} Parmi les startups historiques ayant connu une acquisition, une introduction en bourse
+(IPO) ou une fermeture, peut-on distinguer leur issue à partir de caractéristiques disponibles au début de leur
+activité ?
+
+\paragraph{Objectif.} Fournir à un investisseur ou à un incubateur un \emph{outil exploratoire de comparaison de
+profils} : l'application indique si un profil ressemble davantage, dans cet échantillon historique, aux startups
+rachetées ou cotées, ou aux startups fermées. Elle ne calcule pas une probabilité garantie de succès futur.
+
+\paragraph{Deux précautions de lecture.} D'une part, « succès » est une \emph{convention de classification}
+(acquisition ou IPO), pas une preuve de rentabilité. D'autre part, les startups encore actives sont exclues de la
+classification : les scores sont conditionnels à cette sélection (biais de sélection).
+
+\paragraph{Démarche.} Le protocole (cible, variables, découpage, critère de choix) a été écrit \emph{avant} tout
+entraînement (\texttt{docs/methodology.md}) et appliqué tel quel. Le rapport suit l'ordre de la démarche :
+données et qualité (sections~\ref{sec:donnees}--\ref{sec:qualite}), exploration (section~\ref{sec:eda}), tests
+d'hypothèses (section~\ref{sec:tests}), survie (section~\ref{sec:survie}), modélisation et choix du modèle final
+(sections~\ref{sec:protocole}--\ref{sec:final}), application (section~\ref{sec:app}).
+
+%=====================================================================
+\section{Données}\label{sec:donnees}
+%=====================================================================
+\subsection{Source et dimensions}
+Le jeu de données est le \emph{Big Startup Success/Fail Dataset from Crunchbase} (Kaggle). Le fichier canonique de
+l'équipe, \texttt{data/raw/startup\_data.csv} (sans les lignes ISR), contient \textbf{65\,403 lignes et 14 colonnes}.
+La figure~\ref{fig:statuts} montre la répartition des statuts : 80~\% des startups sont encore actives.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.82\linewidth]{statuts}
+\caption{Statuts du fichier brut. Seules les issues tranchées (IPO, acquisition, fermeture) sont classées.}
+\label{fig:statuts}
+\end{figure}
+
+\subsection{Cible}
+\begin{table}[H]\centering\small
+\begin{tabular}{lcl}\toprule
+Statut d'origine & \texttt{target} & Lecture \\\midrule
+\texttt{ipo} & 1 & succès observé (introduction en bourse) \\
+\texttt{acquired} & 1 & succès observé (acquisition) \\
+\texttt{closed} & 0 & échec observé (fermeture) \\
+\texttt{operating} & exclu & issue non déterminée \\\bottomrule
+\end{tabular}
+\caption{Construction de la cible binaire.}
+\end{table}
+
+Le jeu labellisé compte \textbf{13\,129 startups} : 6\,968 succès (53,07~\%) et 6\,161 fermetures (46,93~\%). La
+classe 1 est légèrement majoritaire : l'accuracy seule est trompeuse, d'où le choix du \textbf{F1 macro} (moyenne
+des F1 des deux classes) comme critère, complété par l'accuracy équilibrée, les métriques par classe et le ROC-AUC.
+
+\subsection{Variables d'entrée et exclusions}
+Le protocole retient six variables, toutes connues à la création : \texttt{country\_code}, \texttt{state\_code},
+\texttt{region}, \texttt{city}, \texttt{primary\_category} (première catégorie de \texttt{category\_list}) et
+\texttt{founding\_year} (extraite de \texttt{founded\_at}).
+
+\paragraph{Fuite de données.} Le financement (\texttt{funding\_total\_usd}, \texttt{funding\_rounds}, dates de
+levées) est \textbf{interdit en entrée} : il est mesuré sur toute la vie de l'entreprise, donc après la création, et
+fortement lié à l'issue. Le module \texttt{splitting.py} refuse explicitement ces colonnes et des tests le vérifient.
+Ces variables restent utilisées pour la \emph{description} (sections~\ref{sec:eda} à~\ref{sec:survie}).
+
+\paragraph{Mois de création.} \texttt{founding\_month} est exclu : 42,6~\% des dates valent exactement le 1\textsuperscript{er}
+janvier (Crunchbase ne connaît souvent que l'année), et cette précision dépend de l'époque et de l'issue. L'utiliser
+reviendrait à exploiter un artefact de saisie.
+
+%=====================================================================
+\section{Contrôle qualité des données}\label{sec:qualite}
+%=====================================================================
+\subsection{Doublons, dates et valeurs impossibles}
+Le tableau~\ref{tab:qualite} résume les contrôles automatiques (module \texttt{app\_quality.py}, onglet « Qualité des
+données » de l'application). Aucune ligne n'est entièrement dupliquée et chaque identifiant \texttt{permalink} est
+unique : aucune suppression n'est nécessaire. Les 262 noms répétés sont des homonymes (sites web différents) ; seuls
+16 couples nom + site sont identiques (0,02~\%).
+
+\begin{table}[H]\centering\small
+\tablesrc{qualite}
+\caption{Contrôles de qualité sur les 65\,403 lignes.}\label{tab:qualite}
+\end{table}
+
+Les années de création illisibles ou hors de $[1900\,;\,2026]$ (112 lignes) sont converties en valeurs manquantes par
+\texttt{features.build\_features}. Un premier financement antérieur à la création (5,7~\%) signale le plus souvent une
+date de création approximative ; les dates de financement n'étant pas des entrées du modèle, ce défaut est sans effet
+sur la classification.
+
+\subsection{Types}
+Après lecture, les colonnes catégorielles sont typées \texttt{string}, le financement est converti en nombre (le
+symbole « - » devient manquant), \texttt{funding\_rounds} est entier et seule l'année de création, convertie en nombre,
+entre dans le modèle. L'imputation et l'encodage ne sont pas faits ici mais dans le \texttt{Pipeline} scikit-learn
+(section~\ref{sec:protocole}), pour éviter toute fuite.
+
+\subsection{Valeurs manquantes, et leur lien avec l'issue}
+Sur le jeu labellisé, l'année de création manque pour 28,3~\% des lignes, la géographie pour 15 à 17~\% et le secteur
+pour 8,2~\%. Ces manquants \textbf{ne sont pas répartis au hasard} (tableau~\ref{tab:manquants},
+figure~\ref{fig:manquants}) : les fiches des startups fermées sont nettement moins complètes. Chaque écart est
+significatif (test du $\chi^2$ d'indépendance $2\times2$ manquant/observé $\times$ issue).
+
+\begin{table}[H]\centering\small
+\tablesrc{manquants}
+\caption{Valeurs manquantes parmi les succès et parmi les fermetures (13\,129 startups).}\label{tab:manquants}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.75\linewidth]{manquants_issue}
+\caption{Les informations manquent beaucoup plus souvent pour les startups fermées.}\label{fig:manquants}
+\end{figure}
+
+\noindent Deux conséquences : les tests sur valeurs observées peuvent être biaisés, et les modèles apprennent en partie
+que « information inconnue » accompagne la fermeture (modalités « Inconnu » du pipeline). C'est un artefact de collecte
+de Crunchbase, pas une cause de l'échec.
+
+%=====================================================================
+\section{Analyse exploratoire}\label{sec:eda}
+%=====================================================================
+\subsection{Année de création et financement}
+Les startups qui ont réussi sont nettement plus anciennes (médiane 2004 contre 2009, figure~\ref{fig:annee}) : une
+entreprise ancienne a eu plus de temps pour être rachetée, alors qu'une fermeture peut survenir tôt (effet de fenêtre
+d'observation, données arrêtées vers 2016). Le financement total, extrêmement asymétrique (asymétrie 59,8), est dix
+fois plus élevé chez les succès (médiane 12,5~M\$ contre 1,24~M\$, figure~\ref{fig:financement}) ; il reste interdit
+en entrée.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.72\linewidth]{annee_issue}
+\caption{Distribution de l'année de création selon l'issue.}\label{fig:annee}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.72\linewidth]{financement_issue}
+\caption{Distribution du financement total (échelle log10) selon l'issue.}\label{fig:financement}
+\end{figure}
+
+\subsection{Corrélations}
+Les corrélations de rang de Spearman (figure~\ref{fig:spearman}), robustes à l'asymétrie, confirment ces liens : le
+financement est positivement associé au succès (0,46), l'année de création négativement ($-0{,}40$). Le financement et
+l'année sont eux-mêmes corrélés ($-0{,}57$) : aucun coefficient bivarié ne peut être lu comme un effet isolé.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.45\linewidth]{spearman}
+\caption{Corrélations de Spearman (paires complètes) entre variables numériques et cible.}\label{fig:spearman}
+\end{figure}
+
+\subsection{Pays et secteurs, avec intervalles de confiance}
+Les taux de succès par pays sont donnés avec un \textbf{intervalle de confiance de Wilson à 95~\%}, qui reste dans
+$[0,1]$ et se comporte bien pour les petits effectifs :
+\[
+\frac{\hat p + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat p(1-\hat p)}{n} + \frac{z^2}{4n^2}}}{1+\frac{z^2}{n}},\qquad z = 1{,}96.
+\]
+Seuls les 8 pays d'au moins 100 startups (89,4~\% des lignes dont le pays est connu) sont interprétés
+(tableau~\ref{tab:wilson}, figure~\ref{fig:wilson}). Les États-Unis (64,4~\%) et la Russie (7,7~\%) se distinguent
+nettement ; pour la plupart des autres pays, les intervalles se chevauchent et la différence n'est pas établie.
+
+\begin{table}[H]\centering\small
+\tablesrc{wilson_pays}
+\caption{Taux de succès par pays (groupes $\geq 100$ startups), IC de Wilson à 95~\%.}\label{tab:wilson}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.62\linewidth]{wilson_pays}\\[4pt]
+\includegraphics[width=0.62\linewidth]{wilson_secteurs}
+\caption{Taux de succès et IC de Wilson par pays (haut) et pour les 15 plus grands secteurs (bas). Trait pointillé :
+taux moyen (53,1~\%).}\label{fig:wilson}
+\end{figure}
+
+\noindent Parmi les 26 secteurs d'au moins 100 startups (64,6~\% des lignes), le taux varie d'environ 34~\% (Apps) à
+77~\% (Enterprise Software). Le pays et le secteur résument de nombreux facteurs non mesurés (écosystème, intensité
+capitalistique, composition de l'échantillon) : aucune lecture causale n'est possible.
+
+%=====================================================================
+\section{Tests d'hypothèses}\label{sec:tests}
+%=====================================================================
+Chaque test est présenté avec ses hypothèses, la justification de son choix, sa statistique, sa p-value et une taille
+d'effet. Le seuil est $\alpha = 5~\%$. Sur un grand échantillon, même un petit écart est « significatif » : la taille
+d'effet dit si l'écart est important. Un test établit une association, jamais une cause. Tous ces tests sont
+recalculés dans l'application sur la sélection filtrée (onglet « Tests statistiques »).
+
+\subsection{Normalité : Shapiro-Wilk}
+\textbf{H0} : la variable suit une loi normale dans le groupe. Ce test conditionne le choix entre tests paramétriques
+(Student, ANOVA) et non paramétriques (Mann-Whitney, Kruskal-Wallis). La p-value de Shapiro-Wilk n'étant exacte que
+jusqu'à 5\,000 observations, il est calculé sur un tirage aléatoire de 5\,000 valeurs au plus (graine 42).
+
+\begin{table}[H]\centering\small
+\tablesrc{shapiro}
+\caption{Test de Shapiro-Wilk par variable et par classe.}\label{tab:shapiro}
+\end{table}
+
+\noindent La normalité est rejetée partout (tableau~\ref{tab:shapiro}). L'année de création est fortement asymétrique
+à gauche (asymétrie $-3{,}8$ et $-3{,}3$) ; même en log10, le financement s'écarte de la normale. Les comparaisons de
+groupes reposent donc sur des \textbf{tests de rangs}.
+
+\subsection{Indépendance secteur $\times$ issue : test du $\chi^2$}
+\textbf{H0} : le secteur principal et l'issue sont indépendants ; \textbf{H1} : ils sont associés. Le test exige des
+effectifs théoriques suffisants : les secteurs de moins de 30 startups sont regroupés dans « Autres » (66 catégories),
+et une analyse de sensibilité regroupe ceux de moins de 100 (27 catégories). La taille d'effet est le V de Cramér.
+
+\begin{table}[H]\centering\small
+\tablesrc{chi2}
+\caption{Test du $\chi^2$ d'indépendance secteur $\times$ issue (secteurs manquants exclus).}\label{tab:chi2}
+\end{table}
+
+\noindent L'indépendance est rejetée très largement, et aucune cellule n'a un effectif théorique inférieur à 5 : la
+condition d'application est respectée. Le V de Cramér (0,24) indique toutefois une association \emph{faible à
+modérée}. La conclusion est stable avec le regroupement plus strict. Les résidus de Pearson
+(figure~\ref{fig:residus}) montrent les secteurs qui portent l'écart : Biotechnology et Enterprise Software comptent
+plus de succès qu'attendu, Apps et Curated Web moins.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.72\linewidth]{residus_chi2}
+\caption{Résidus de Pearson de la case « succès » (8 plus négatifs, 8 plus positifs).}\label{fig:residus}
+\end{figure}
+
+\subsection{Deux groupes : test de Mann-Whitney}
+\textbf{H0} : succès et fermetures ont la même distribution ; test bilatéral. Justification : normalité rejetée,
+variables bornées (année) ou très asymétriques (financement). Tailles d'effet : corrélation rang-bisériale $r$ et
+probabilité de supériorité $P(S>F)$.
+
+\begin{table}[H]\centering\small
+\tablesrc{mann_whitney}
+\caption{Tests de Mann-Whitney U entre succès et fermetures (valeurs observées).}\label{tab:mw}
+\end{table}
+
+\noindent Les startups qui ont réussi sont plus anciennes : dans 73~\% des paires (succès, fermeture), le succès a été
+créé avant ($P(S>F) = 0{,}268$, $r = -0{,}465$). Le financement est plus élevé chez les succès dans 77~\% des paires.
+Ces différences portent sur les valeurs observées, alors que les manquants sont plus fréquents chez les fermetures
+(section~\ref{sec:qualite}).
+
+\subsection{Trois groupes : Kruskal-Wallis, ANOVA et Levene}
+La cible regroupe deux issues différentes (IPO et acquisition). Pour comparer les \emph{trois} issues brutes, on
+utilise \textbf{Kruskal-Wallis} (H0 : même distribution dans les trois groupes ; extension de Mann-Whitney), avec la
+taille d'effet $\varepsilon^2 = (H-k+1)/(n-k)$. À titre de comparaison, l'\textbf{ANOVA à un facteur} (H0 : mêmes
+moyennes ; taille d'effet $\eta^2$) est donnée avec le \textbf{test de Levene} (H0 : variances égales), qui vérifie
+l'une de ses conditions.
+
+\begin{table}[H]\centering\small
+\tablesrc{groupes}
+\caption{Comparaison des trois issues brutes (IPO, acquisition, fermeture).}\label{tab:groupes}
+\end{table}
+
+\begin{table}[H]\centering\small
+\tablesrc{medianes}
+\caption{Médianes par issue brute.}\label{tab:medianes}
+\end{table}
+
+\noindent Les trois issues diffèrent nettement, avec des effets \emph{grands} ($\varepsilon^2 = 0{,}18$ pour l'année,
+0,24 pour le financement ; repères : 0,01 petit, 0,06 moyen, 0,14 grand). L'ordre est net : les IPO sont les plus
+anciennes et les plus financées, puis les acquisitions, puis les fermetures (tableau~\ref{tab:medianes}). L'ANOVA
+conduit à la même conclusion, mais ses conditions ne sont pas remplies (normalité rejetée, variances inégales selon
+Levene) : la conclusion repose sur Kruskal-Wallis.
+
+\subsection{Correction des comparaisons multiples (Holm)}
+Les trois tests primaires (le $\chi^2$ et les deux Mann-Whitney) forment une famille. La correction de Holm contrôle le
+risque global de faux positif sans supposer l'indépendance des tests.
+
+\begin{table}[H]\centering\small
+\tablesrc{holm}
+\caption{Correction de Holm sur la famille des trois tests primaires.}
+\end{table}
+
+\noindent Les trois hypothèses nulles restent rejetées après correction.
+
+\subsection{Synthèse et limites de l'inférence}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{lXl}\toprule
+Test & Question & Conclusion \\\midrule
+Shapiro-Wilk & Les variables sont-elles normales ? & Non : tests de rangs \\
+$\chi^2$ d'indépendance & Le secteur est-il lié à l'issue ? & Oui, effet faible à modéré (V = 0,24) \\
+Mann-Whitney & Année et financement diffèrent-ils (2 groupes) ? & Oui, effets grands \\
+Kruskal-Wallis & Diffèrent-ils entre IPO, acquisition et fermeture ? & Oui, $\varepsilon^2$ = 0,18 et 0,24 \\
+ANOVA + Levene & Version paramétrique & Même sens, conditions non remplies \\
+Holm & Les conclusions résistent-elles au multi-test ? & Oui \\
+$\chi^2$ $2\times2$ & Les manquants dépendent-ils de l'issue ? & Oui, pour les 7 variables \\
+Wilson & Les taux par pays sont-ils précis ? & Oui pour USA et Russie \\
+Log-rank & La survie dépend-elle du montant levé ? & Oui (section~\ref{sec:survie}) \\\bottomrule
+\end{tabularx}
+\caption{Synthèse des tests d'hypothèses.}
+\end{table}
+
+\noindent Limites : données observationnelles avec biais de sélection (startups actives exclues) ; fenêtre
+d'observation variable selon l'année de création ; manquants différentiels ; dépendance du $\chi^2$ au seuil de
+regroupement (vérifiée par la sensibilité) ; aucune causalité.
+
+%=====================================================================
+\section{Analyse de survie (Kaplan-Meier)}\label{sec:survie}
+%=====================================================================
+\subsection{Construction des durées}
+L'analyse de survie estime la probabilité $S(t)$ qu'une startup soit encore ouverte $t$ années après sa création. Son
+intérêt est d'utiliser \emph{toutes} les startups, y compris les actives, grâce à la \textbf{censure} : une startup
+encore ouverte à la fin des données apporte l'information « au moins $t$ années sans fermeture ».
+
+Le fichier ne contient \textbf{pas de date de fermeture}. Nous retenons l'approximation suivante, à lire avec prudence :
+\begin{itemize}
+\item origine : la date de création ;
+\item événement : la fermeture, datée par la \emph{dernière levée de fonds} (dernier signe d'activité connu), ce qui
+avance la vraie date de fermeture ;
+\item censure : une startup active est suivie jusqu'à la fin des données (31/12/2015) ; une startup rachetée ou
+introduite en bourse quitte le suivi à sa dernière levée (risque concurrent traité comme une censure : la courbe
+décrit le risque de fermeture).
+\end{itemize}
+On obtient 40\,796 startups utilisables (date de création, montant levé et durée positive connus), dont 3\,012
+fermetures. Les groupes sont les quartiles du montant total levé.
+
+\subsection{Méthode}
+L'estimateur de Kaplan-Meier vaut $\hat S(t) = \prod_{t_i \le t} (1 - d_i/n_i)$, où $d_i$ est le nombre de fermetures
+au temps $t_i$ et $n_i$ le nombre de startups encore suivies. L'intervalle de confiance à 95~\% utilise la variance de
+Greenwood avec la transformation $\log(-\log)$. Le \textbf{test du log-rank} (H0 : même courbe dans tous les groupes)
+compare, à chaque date, les fermetures observées et attendues. L'implémentation (\texttt{src/app\_survival.py}) est
+vectorisée et a été vérifiée contre la bibliothèque de référence \texttt{lifelines} : survie, intervalles et
+statistique du log-rank identiques à $10^{-6}$ près.
+
+\subsection{Résultats}
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\linewidth]{kaplan_meier}
+\caption{Courbes de Kaplan-Meier selon le montant total levé, avec IC à 95~\%.}\label{fig:km}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\tablesrc{survie}
+\caption{Part estimée de startups encore ouvertes à 3, 5 et 10 ans.}\label{tab:survie}
+\end{table}
+
+\noindent Les courbes sont ordonnées et séparées dès les premières années : à 5 ans, 89,4~\% des startups du premier
+quartile sont encore ouvertes, contre 97,5~\% pour celles qui ont levé plus de 10~M\$. Le test du log-rank rejette
+l'égalité des courbes : \input{tables/logrank.tex}.
+
+\paragraph{Limites.} La date de fermeture est approximée ; une startup qui dure lève aussi davantage de tours (le lien
+va dans les deux sens) ; le montant levé n'est connu qu'après coup, il ne peut donc pas servir de variable de
+prédiction à la création. Cette analyse est descriptive et ne prouve aucune causalité.
+
+%=====================================================================
+\section{Protocole de modélisation}\label{sec:protocole}
+%=====================================================================
+\subsection{Découpage}
+Le découpage est stratifié : 80~\% pour l'entraînement (10\,503 lignes) et 20~\% pour le test (2\,626 lignes), graine 42.
+Le test est mis de côté : il n'est utilisé qu'une seule fois, après le choix du modèle.
+
+\subsection{Pipeline hermétique}
+Tout traitement qui apprend des paramètres est placé dans un \texttt{Pipeline} scikit-learn
+(figure~\ref{fig:pipeline}) : un \texttt{ColumnTransformer} impute les catégories manquantes par « Inconnu », impute
+l'année par la médiane, encode les catégories en one-hot (modalités de moins de 20 lignes regroupées,
+\texttt{handle\_unknown="ignore"}) et standardise pour les modèles sensibles à l'échelle (KNN, SVM, régression
+logistique). Le pipeline est réappris dans chaque pli de validation croisée, sur les seules données d'entraînement du
+pli : aucune information du test ou du pli de validation ne fuit dans le prétraitement.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=0.55cm and 0.5cm, every node/.style={font=\small},
+  box/.style={draw, rounded corners, fill=blue!6, minimum height=0.8cm, align=center},
+  arrow/.style={-{Stealth}, thick}]
+\node[box] (x) {6 variables\\(X)};
+\node[box, right=of x, yshift=0.7cm] (cat) {Catégories : imputation « Inconnu »\\one-hot (min. 20 lignes)};
+\node[box, right=of x, yshift=-0.7cm] (num) {Année : imputation médiane\\(+ standardisation si besoin)};
+\node[box, right=of cat, yshift=-0.7cm, fill=orange!12] (m) {Modèle\\(fit sur le train)};
+\node[box, right=of m] (y) {Classe 0/1\\+ score};
+\draw[arrow] (x) -- (cat); \draw[arrow] (x) -- (num);
+\draw[arrow] (cat) -- (m); \draw[arrow] (num) -- (m); \draw[arrow] (m) -- (y);
+\node[draw, dashed, fit=(cat)(num), inner sep=4pt, label=above:{\footnotesize ColumnTransformer}] {};
+\end{tikzpicture}
+\caption{Pipeline commun : prétraitement et modèle forment un seul objet, appris sur le train uniquement.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Modèles et réglage}
+Onze modèles sont évalués avec exactement le même protocole :
+\begin{itemize}
+\item \textbf{référence} : Zero-R (classe majoritaire), plancher à battre ;
+\item \textbf{classiques} : KNN, arbre de décision, Naive Bayes gaussien ;
+\item \textbf{avancés} : Random Forest, SVM à noyau RBF ;
+\item \textbf{ensembles par boosting} : XGBoost, AdaBoost, LightGBM ;
+\item \textbf{linéaire pénalisé} : régression logistique ElasticNet (pénalités L1 et L2 combinées) ;
+\item \textbf{méta-modèle Stacking} : Random Forest, LightGBM et régression logistique ElasticNet, combinés par une
+régression logistique de niveau 2 qui apprend sur leurs probabilités, produites par une validation croisée interne
+(le méta-modèle n'apprend jamais sur des prédictions faites sur des lignes vues par les modèles de base).
+\end{itemize}
+Chaque modèle réglable est optimisé par \texttt{GridSearchCV} (5 plis stratifiés, critère F1 macro) sur le train. Le
+Stacking réutilise les réglages de ses modèles de base ; son score de sélection est un F1 macro en validation croisée
+externe à 5 plis. Tous les modèles ont été rejoués dans un \textbf{environnement unique} (Python 3.14, scikit-learn
+1.9.1, pandas 3.1.0, XGBoost 3.4.1, LightGBM 4.7.0) ; \texttt{src/compare\_models.py} vérifie que toutes les sources
+partagent le même fichier, les mêmes variables, le même découpage et le même critère.
+
+\subsection{Règle de choix du modèle final}
+Fixée à l'avance : le modèle final est celui qui a le \textbf{meilleur F1 macro en validation croisée}. Le score de
+test ne sert pas à choisir (ce serait une fuite d'information) : il confirme une seule fois la généralisation.
+
+%=====================================================================
+\section{Résultats}\label{sec:resultats}
+%=====================================================================
+\subsection{Benchmark des onze modèles}
+\begin{table}[H]\centering\small
+\tablesrc{benchmark}
+\caption{Comparaison des modèles, triés par F1 macro en validation croisée (critère de choix). Les colonnes « test »
+proviennent de l'évaluation unique sur les 2\,626 lignes de test.}\label{tab:benchmark}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.78\linewidth]{benchmark}
+\caption{F1 macro en validation croisée (barres, $\pm$ écart-type entre plis) et sur le test (losanges).}\label{fig:benchmark}
+\end{figure}
+
+\noindent Tous les modèles battent nettement la référence Zero-R (F1 macro 0,347). Les méthodes d'ensemble (Stacking,
+LightGBM, XGBoost, Random Forest) et le SVM forment un groupe de tête autour de 0,70 ; les modèles classiques restent
+entre 0,64 et 0,69. Le Stacking est premier en validation croisée (0,7071) et obtient aussi le meilleur ROC-AUC sur le
+test (0,7805). Les écarts entre les meilleurs modèles restent de l'ordre de l'écart-type entre plis (0,013 à 0,015) :
+le classement applique une règle fixée d'avance, il ne prouve pas une supériorité nette.
+
+\subsection{Hyperparamètres retenus}
+\begin{table}[H]\centering\small
+\tablesrc{hyperparametres}
+\caption{Hyperparamètres choisis par validation croisée sur le train.}
+\end{table}
+
+\subsection{Erreurs : faux positifs et faux négatifs}
+\begin{table}[H]\centering\small
+\tablesrc{confusions}
+\caption{Matrices de confusion sur le test (VN : fermeture prédite fermeture ; FP : fermeture prédite succès ; FN :
+succès prédit fermeture ; VP : succès prédit succès).}\label{tab:confusions}
+\end{table}
+
+\noindent Les meilleurs modèles produisent plus de faux positifs que de faux négatifs : ils classent volontiers les
+profils ambigus du côté du succès, d'où un meilleur rappel sur la classe 1. Naive Bayes est le seul dont les faux
+négatifs dépassent les faux positifs. Sans matrice de coûts métier, aucun type d'erreur n'est plus grave qu'un autre :
+un investisseur prudent préférera peu de faux positifs, un incubateur qui ne veut manquer aucun succès acceptera
+davantage de faux positifs.
+
+\subsection{Stabilité du classement}
+Le score de validation croisée dépend du découpage en plis. Nous avons rejoué la validation croisée des meilleurs
+modèles avec trois autres graines (0, 1, 2), sur le train seulement (tableau~\ref{tab:stabilite}).
+
+\begin{table}[H]\centering\small
+\tablesrc{stabilite}
+\caption{F1 macro en validation croisée selon la graine des plis.}\label{tab:stabilite}
+\end{table}
+
+\noindent Le Stacking reste premier quel que soit le découpage (0,7033 en moyenne, écart-type 0,0008), devant XGBoost
+(0,6998), le Random Forest (0,6980) et le SVM (0,6977) : le choix ne dépend pas du hasard du découpage.
+
+%=====================================================================
+\section{Modèle final : le Stacking}\label{sec:final}
+%=====================================================================
+\subsection{Pourquoi le Stacking}
+\begin{enumerate}
+\item Il est \textbf{premier selon le critère fixé à l'avance} (F1 macro CV 0,7071) et le reste avec trois autres
+découpages.
+\item Il a le \textbf{meilleur ROC-AUC sur le test} (0,7805) : c'est lui qui ordonne le mieux les startups du profil
+« fermeture » au profil « succès ».
+\item Il combine des modèles de familles différentes (arbres en bagging, arbres en boosting, modèle linéaire) dont les
+erreurs se compensent en partie : le méta-modèle donne un poids positif aux trois (coefficients 1,25 pour le Random
+Forest, 1,82 pour LightGBM et 2,09 pour ElasticNet).
+\item Il fournit une \textbf{probabilité}, affichée sous forme de jauge dans l'application.
+\end{enumerate}
+Le pipeline final, entraîné sur les 10\,503 lignes du train, est exporté dans \texttt{models/final\_pipeline.joblib}
+(5,9~Mo) par la commande
+\begin{center}\texttt{python src/export\_final\_model.py --model stacking --final}\end{center}
+Rechargé, il redonne exactement les
+métriques du tableau~\ref{tab:benchmark}.
+
+\subsection{Performance sur le test}
+\begin{figure}[H]\centering
+\begin{minipage}{0.48\linewidth}\centering\includegraphics[width=\linewidth]{roc_final}\end{minipage}\hfill
+\begin{minipage}{0.45\linewidth}\centering\includegraphics[width=\linewidth]{confusion_final}\end{minipage}
+\caption{Courbe ROC et matrice de confusion du modèle final sur le test.}\label{fig:final}
+\end{figure}
+
+\noindent Sur les 2\,626 startups du test, le modèle obtient un F1 macro de 0,7003, une accuracy équilibrée de 0,7000
+et un ROC-AUC de 0,7805. Il reconnaît 78,5~\% des succès (rappel de la classe 1) et 61,5~\% des fermetures ; quand il
+annonce une fermeture, il a raison dans 71,6~\% des cas.
+
+\subsection{Seuil de décision}
+Le seuil par défaut (0,5) n'a pas été optimisé : choisir le seuil sur le test serait une fuite. La
+figure~\ref{fig:seuil} montre, à titre d'analyse, que le F1 macro varie peu autour de 0,5.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.45\linewidth]{seuil_final}
+\caption{F1 macro sur le test selon le seuil (analyse seulement ; l'application garde 0,5).}\label{fig:seuil}
+\end{figure}
+
+\subsection{Sur-apprentissage}
+Le F1 macro vaut 0,740 sur le train, 0,707 en validation croisée et 0,700 sur le test : léger sur-ajustement, sans
+écart entre validation croisée et test. Plusieurs choix le limitent : regroupement des modalités rares
+(environ 300 colonnes au lieu de plusieurs milliers), feuilles d'au moins 2 lignes pour le Random Forest, 50 pour
+LightGBM avec un taux d'apprentissage faible, pénalité ElasticNet forte ($C = 0{,}1$), et méta-modèle linéaire à trois
+coefficients. Le plafond autour de 0,70 vient plutôt du peu d'information contenu dans six variables connues à la
+création.
+
+\subsection{Importance des variables}
+L'importance est mesurée par \textbf{permutation} sur le test : on mélange une variable et on mesure la baisse du
+ROC-AUC. Cette mesure s'applique à tout modèle, y compris au Stacking, et porte directement sur les six variables
+d'origine (figure~\ref{fig:importance}).
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.62\linewidth]{importance_final}
+\caption{Importance par permutation du modèle final (10 répétitions).}\label{fig:importance}
+\end{figure}
+
+\noindent L'année de création ($-0{,}098$ de ROC-AUC) et le secteur ($-0{,}061$) portent l'essentiel du signal, puis le
+pays ($-0{,}033$). Une fois le pays connu, la ville, la région et l'État n'ajoutent presque rien : ces variables
+géographiques sont largement redondantes. L'effet de l'année reflète en partie la durée d'observation (section~\ref{sec:eda}).
+
+%=====================================================================
+\section{Application Streamlit}\label{sec:app}
+%=====================================================================
+L'application locale (\texttt{streamlit run src/app.py}) comprend quatre pages et couvre les quatre volets
+analytiques attendus.
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{lX}\toprule
+Volet & Contenu dans l'application \\\midrule
+1. Contrôle qualité & Onglet « Qualité des données » : doublons (4 définitions), dates illisibles ou incohérentes,
+valeurs impossibles, types attendus et traitements ; onglet « Valeurs manquantes » : taux par colonne et comparaison
+succès / fermetures avec test du $\chi^2$. \\
+2. Visualisations EDA & 13 figures interactives Plotly dans le dashboard (18 dans toute l'application) : répartition des issues, histogrammes et densités,
+fréquences catégorielles, corrélations (Spearman, Pearson, V de Cramér), carte mondiale du taux de succès, tendance par
+année, IC de Wilson, résidus du $\chi^2$, courbes de Kaplan-Meier ; filtres interactifs (issue, pays, secteur,
+années) appliqués à tous les onglets. \\
+3. Validation statistique & Onglet « Tests statistiques » : $\chi^2$ avec sensibilité, Mann-Whitney, correction de
+Holm, Shapiro-Wilk, Kruskal-Wallis, ANOVA et Levene, IC de Wilson ; onglet « Survie » : Kaplan-Meier et log-rank.
+Tout est recalculé sur la sélection filtrée. \\
+4. Benchmark et inférence & Page « Modèles et prédictions par lot » : benchmark des onze modèles (de Zero-R aux
+ensembles et au Stacking), matrices de confusion ; import d'un CSV (format modèle ou extrait Crunchbase brut),
+prédiction par le modèle final, export des prédictions en CSV, évaluation si l'issue réelle est fournie. Page
+« Analyse de profil » : formulaire, classe, jauge de score et repères historiques. \\\bottomrule
+\end{tabularx}
+\caption{Les quatre volets de l'application.}
+\end{table}
+
+\noindent La page « À propos » rappelle la question, la cible, les limites, le tableau des modèles et les rôles de
+l'équipe. Chaque page affiche un avertissement : le score n'est pas une probabilité réelle de réussite future.
+
+%=====================================================================
+\section{Reproductibilité et qualité logicielle}
+%=====================================================================
+Le dépôt GitHub public contient le code, les données, les notebooks exécutés (EDA, prétraitement, modélisation), les
+rapports de résultats (\texttt{reports/}), le modèle final et ce rapport. Une suite de \NbTests{} tests automatiques
+(pytest) vérifie la cible, les variables, le découpage, l'absence de fuite, les métriques, l'entraînement des modèles
+sur données synthétiques, la comparaison, l'export, les tests statistiques (y compris la reproduction exacte des
+valeurs de référence sur le fichier réel) et chaque page de l'application (Streamlit \texttt{AppTest}). Commandes :
+
+\begin{verbatim}
+pip install -r requirements.txt
+python -m pytest -q
+python src/train_classical.py
+python src/train_advanced.py --run --output reports/advanced_models_results.json
+python src/train_ensemble.py
+python src/train_stacking.py
+python src/compare_models.py
+python src/export_final_model.py --model stacking --final
+streamlit run src/app.py
+\end{verbatim}
+
+%=====================================================================
+\section{Limites et conclusion}
+%=====================================================================
+\paragraph{Limites.}
+\begin{itemize}
+\item Données historiques (instantané vers 2016) : les relations apprises ne décrivent pas forcément le marché actuel.
+\item Biais de sélection : les startups actives sont exclues de la classification.
+\item Pas de date d'issue : aucune prédiction à horizon fixe ; l'analyse de survie repose sur une date approchée.
+\item Valeurs manquantes importantes et liées à l'issue : une partie du signal vient de l'incomplétude des fiches.
+\item Associations, pas causes ; les scores ne sont pas des probabilités de succès futur.
+\end{itemize}
+
+\paragraph{Conclusion.} Avec seulement six caractéristiques connues à la création, il est possible de distinguer
+partiellement les startups rachetées ou cotées des startups fermées : F1 macro d'environ 0,70 et ROC-AUC de 0,78, très
+au-dessus du hasard (Zero-R : 0,35). L'année de création et le secteur portent l'essentiel du signal ; les tests
+d'hypothèses confirment ces associations avec des tailles d'effet faibles (secteur) à grandes (année). Le méta-modèle
+Stacking, premier selon le critère fixé à l'avance et stable selon le découpage, est intégré dans une application qui
+aide à \emph{comparer} des profils, sans prétendre prédire l'avenir d'une startup.
+
+\appendix
+%=====================================================================
+\section{Contributions de l'équipe}
+%=====================================================================
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{lX}\toprule
+Code & Contribution \\\midrule
+IASD23 & Chef d'équipe : protocole (\texttt{methodology.md}), cible, découpage, évaluation, coordination \\
+CS28 & Chargement et audit des données, variables, prétraitement, notebook 02 \\
+CS23 & Zero-R, KNN, arbre de décision, Naive Bayes, XGBoost, AdaBoost \\
+RSD16 & Random Forest, SVM, comparaison des modèles, export du pipeline \\
+CS30 & Analyse exploratoire, inférence statistique (notebook 01), tests de protocole, rapport \\
+RSD17 & Application Streamlit (quatre pages), Phase 2 de l'EDA, contrôle qualité, tests complémentaires, analyse de
+survie, Stacking, comparaison homogène, notebook 03, rapport LaTeX \\\bottomrule
+\end{tabularx}
+\caption{Répartition du travail (codes étudiants officiels).}
+\end{table}
+
+\section{Provenance des chiffres}
+Les tableaux de ce rapport sont générés par \texttt{docs/rapport/make\_tables.py} et les figures par
+\texttt{docs/rapport/make\_figures.py}, à partir du fichier canonique et des résultats versionnés
+(\texttt{models\_comparison.json}, \texttt{stacking\_results.json} et \texttt{robustness.json}, dans \texttt{reports/}).
+Aucun chiffre n'est recopié à la main dans les tableaux.
+\par
+
+\end{document}

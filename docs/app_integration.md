@@ -18,7 +18,8 @@ Autre emplacement : variable d'environnement `STARTUP_DATA_PATH`.
 
 | Page | Contenu |
 |---|---|
-| Dashboard EDA | 1. statistiques descriptives ; 2. valeurs manquantes, et leur comparaison entre succès et échecs (chi-deux 2 × 2 par variable) ; 3. histogrammes + KDE ; 4. fréquences catégorielles ; 5. corrélations (Spearman/Pearson, V de Cramér) ; 6. filtres interactifs (issue, pays, secteur, années) ; 7. tests statistiques (chi-deux secteur × issue avec résidus de Pearson, V de Cramér et sensibilité ; Mann-Whitney sur l'année de création et le financement ; correction de Holm ; taux de succès par pays ou par secteur avec intervalle de Wilson à 95 % ; limites ; valeurs de référence), recalculés sur la sélection filtrée ; en complément : carte du taux de succès par pays et tendance par année de création |
+| Dashboard EDA | 9 onglets. 1. statistiques descriptives ; contrôle qualité (doublons, types, dates, valeurs impossibles) ; 2. valeurs manquantes, et leur comparaison entre succès et échecs (chi-deux 2 × 2 par variable) ; 3. histogrammes + KDE ; 4. fréquences catégorielles ; 5. corrélations (Spearman/Pearson, V de Cramér) ; 6. filtres interactifs (issue, pays, secteur, années) ; 7. tests statistiques (chi-deux secteur × issue avec résidus de Pearson, V de Cramér et sensibilité ; Mann-Whitney sur l'année de création et le financement ; correction de Holm ; taux de succès par pays ou par secteur avec intervalle de Wilson à 95 % ; Shapiro-Wilk, Kruskal-Wallis, ANOVA et Levene ; limites ; valeurs de référence), recalculés sur la sélection filtrée ; en complément : carte du taux de succès par pays, tendance par année de création, analyse de survie (Kaplan-Meier par montant levé, log-rank) |
+| Modèles et prédictions par lot | benchmark des 11 modèles (lu dans `reports/models_comparison.json`), matrices de confusion ; import d'un CSV (six colonnes du modèle ou extrait Crunchbase brut), prédiction par le modèle final, export des prédictions en CSV, évaluation si `status` est fourni |
 | Analyse de profil | formulaire des variables d'entrée du modèle (`features.FEATURE_COLUMNS`), classe prédite, score, repères historiques, avertissements |
 | À propos | question étudiée, cible, variables, limites, tableau des modèles comparés (modèle final marqué ★, lu dans `reports/models_comparison.json`), rôles de l'équipe |
 
@@ -34,6 +35,11 @@ Autre emplacement : variable d'environnement `STARTUP_DATA_PATH`.
 | `src/ui.py` | thème des graphiques, blocs d'interface, format français des nombres |
 | `src/app_insights.py` | taux de succès par pays et par année de création (testé) |
 | `src/app_inference.py` | tests statistiques de l'onglet 7 et valeurs de référence (sans Streamlit, testé) |
+| `src/app_quality.py` | onglet « Qualité des données » : doublons, types, dates, valeurs impossibles (sans Streamlit, testé) |
+| `src/app_hypothesis.py` | Shapiro-Wilk, Kruskal-Wallis, ANOVA et Levene (sans Streamlit, testé) |
+| `src/app_survival.py` | Kaplan-Meier (IC de Greenwood) et log-rank, vérifiés contre lifelines (sans Streamlit, testé) |
+| `src/app_batch.py` | prédiction par lot : lecture CSV, deux formats, export, évaluation (sans Streamlit, testé) |
+| `src/dashboard_models.py` | page « Modèles et prédictions par lot » |
 | `src/app_outcomes.py` | Phase 2 de la passation EDA : intervalles de Wilson par pays / secteur, manquants selon l'issue (sans Streamlit, testé) |
 
 Modules de l'équipe réutilisés sans modification : `data_loader.py`, `features.py`,
@@ -64,16 +70,19 @@ manquante pour 34,8 % des échecs contre 22,6 % des succès), vérifié par
 
 ## 4. Contrat du modèle final
 
-**Modèle final retenu : XGBoost** (décision et justification :
+**Modèle final retenu : Stacking (Random Forest + LightGBM + régression logistique ElasticNet)** (décision et justification :
 [`final_model_decision.md`](final_model_decision.md)). Le fichier
 `models/final_pipeline.joblib` est versionné ; ses métadonnées portent
 `export_status = final_team_model`. La page « Analyse de profil » l'indique
 (« Modèle final retenu par l'équipe ») ; un fichier candidat
 (`candidate_not_validated`) est signalé par un avertissement.
 
-Produire le fichier : `python src/export_final_model.py --model xgboost --final`
+Produire le fichier : `python src/export_final_model.py --model stacking --final`
 (entraînement sur `X_train` seulement, hyperparamètres relus dans
-`reports/cs23_ensemble_results.json`, contrat vérifié au rechargement).
+`reports/stacking_results.json`, contrat vérifié au rechargement). Le Stacking
+n'est pas un `Pipeline` mais un `StackingClassifier` dont chaque modèle de base
+contient son propre prétraitement : le contrat (méthodes `predict` et
+`predict_proba`, classes `[0, 1]`, six colonnes d'entrée) est le même.
 
 
 - Fichier : `models/final_pipeline.joblib` (autre emplacement : `STARTUP_MODEL_PATH`).
@@ -116,9 +125,9 @@ Points d'attention :
 
 - même version de scikit-learn à l'entraînement et dans l'application ;
 - le pipeline utilise `src/preprocessing.py` : ce fichier doit être présent ;
-- le modèle final utilise `xgboost` (déjà dans `requirements.txt`) ; avec d'autres
-  versions de scikit-learn ou de XGBoost, régénérer le fichier avec la commande ci-dessus ;
-- le `.joblib` final (≈ 290 Ko) est versionné pour que l'application fonctionne dès le clonage ;
+- le modèle final utilise `lightgbm` (dans `requirements.txt`) ; avec d'autres
+  versions de scikit-learn ou de LightGBM, régénérer le fichier avec la commande ci-dessus ;
+- le `.joblib` final (≈ 5,9 Mo) est versionné pour que l'application fonctionne dès le clonage ;
 - sécurité : ne charger que le fichier produit par l'équipe (un fichier joblib peut exécuter du code).
 
 ## 5. Tests
