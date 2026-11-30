@@ -206,8 +206,9 @@ $[0,1]$ et se comporte bien pour les petits effectifs :
 \frac{\hat p + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat p(1-\hat p)}{n} + \frac{z^2}{4n^2}}}{1+\frac{z^2}{n}},\qquad z = 1{,}96.
 \]
 Seuls les 8 pays d'au moins 100 startups (89,4~\% des lignes dont le pays est connu) sont interprétés
-(tableau~\ref{tab:wilson}, figure~\ref{fig:wilson}). Les États-Unis (64,4~\%) et la Russie (7,7~\%) se distinguent
-nettement ; pour la plupart des autres pays, les intervalles se chevauchent et la différence n'est pas établie.
+(tableau~\ref{tab:wilson}, figure~\ref{fig:wilson}). Les États-Unis affichent le taux le plus élevé (64,4~\%) et la
+Russie le plus faible (7,7~\%), très en dessous des autres ; pour la plupart des autres pays, les intervalles se
+chevauchent et la différence n'est pas établie.
 
 \begin{table}[H]\centering\small
 \tablesrc{wilson_pays}
@@ -222,8 +223,9 @@ taux moyen (53,1~\%).}\label{fig:wilson}
 \end{figure}
 
 \noindent Parmi les 26 secteurs d'au moins 100 startups (64,6~\% des lignes), le taux varie d'environ 34~\% (Apps) à
-77~\% (Enterprise Software). Le pays et le secteur résument de nombreux facteurs non mesurés (écosystème, intensité
-capitalistique, composition de l'échantillon) : aucune lecture causale n'est possible.
+77,8~\% (Web Hosting) ; parmi les 15 plus grands secteurs de la figure~\ref{fig:wilson}, Enterprise Software culmine à
+76,9~\%. Le pays et le secteur résument de nombreux facteurs non mesurés (écosystème, intensité capitalistique,
+composition de l'échantillon) : aucune lecture causale n'est possible.
 
 %=====================================================================
 \section{Tests d'hypothèses}\label{sec:tests}
@@ -271,24 +273,25 @@ plus de succès qu'attendu, Apps et Curated Web moins.
 \subsection{Deux groupes : test de Mann-Whitney}
 \textbf{H0} : succès et fermetures ont la même distribution ; test bilatéral. Justification : normalité rejetée,
 variables bornées (année) ou très asymétriques (financement). Tailles d'effet : corrélation rang-bisériale $r$ et
-probabilité de supériorité $P(S>F)$.
+probabilité de supériorité $P(S>F)$, les ex æquo comptant pour moitié.
 
 \begin{table}[H]\centering\small
 \tablesrc{mann_whitney}
 \caption{Tests de Mann-Whitney U entre succès et fermetures (valeurs observées).}\label{tab:mw}
 \end{table}
 
-\noindent Les startups qui ont réussi sont plus anciennes : dans 73~\% des paires (succès, fermeture), le succès a été
-créé avant ($P(S>F) = 0{,}268$, $r = -0{,}465$). Le financement est plus élevé chez les succès dans 77~\% des paires.
-Ces différences portent sur les valeurs observées, alors que les manquants sont plus fréquents chez les fermetures
-(section~\ref{sec:qualite}).
+\noindent Les startups qui ont réussi sont plus anciennes : dans 73~\% des paires (succès, fermeture), le succès a une
+année de création antérieure en comptant les ex æquo pour moitié ($P(S>F) = 0{,}268$, $r = -0{,}465$) ; l'année étant
+entière, 4,4~\% des paires sont des ex æquo et la proportion strictement antérieure est 71,0~\%. Le financement est
+plus élevé chez les succès dans 77~\% des paires (ex æquo comptés pour moitié). Ces différences portent sur les valeurs
+observées, alors que les manquants sont plus fréquents chez les fermetures (section~\ref{sec:qualite}).
 
 \subsection{Trois groupes : Kruskal-Wallis, ANOVA et Levene}
 La cible regroupe deux issues différentes (IPO et acquisition). Pour comparer les \emph{trois} issues brutes, on
 utilise \textbf{Kruskal-Wallis} (H0 : même distribution dans les trois groupes ; extension de Mann-Whitney), avec la
 taille d'effet $\varepsilon^2 = (H-k+1)/(n-k)$. À titre de comparaison, l'\textbf{ANOVA à un facteur} (H0 : mêmes
-moyennes ; taille d'effet $\eta^2$) est donnée avec le \textbf{test de Levene} (H0 : variances égales), qui vérifie
-l'une de ses conditions.
+moyennes ; taille d'effet $\eta^2$) est donnée avec le \textbf{test de Levene} (H0 : variances égales ; centré sur
+la médiane), qui vérifie l'une de ses conditions. Ces tests complémentaires ne font pas partie de la famille Holm.
 
 \begin{table}[H]\centering\small
 \tablesrc{groupes}
@@ -328,7 +331,7 @@ Kruskal-Wallis & Diffèrent-ils entre IPO, acquisition et fermeture ? & Oui, $\v
 ANOVA + Levene & Version paramétrique & Même sens, conditions non remplies \\
 Holm & Les conclusions résistent-elles au multi-test ? & Oui \\
 $\chi^2$ $2\times2$ & Les manquants dépendent-ils de l'issue ? & Oui, pour les 7 variables \\
-Wilson & Les taux par pays sont-ils précis ? & Oui pour USA et Russie \\
+Wilson & Les taux par pays sont-ils précis ? & USA et Russie se détachent ; ailleurs, IC chevauchants \\
 Log-rank & La survie dépend-elle du montant levé ? & Oui (section~\ref{sec:survie}) \\\bottomrule
 \end{tabularx}
 \caption{Synthèse des tests d'hypothèses.}
@@ -396,7 +399,7 @@ groupe, et test du log-rank.}\label{tab:survie_sensibilite}
 
 \noindent La conclusion ne dépend pas de la mesure choisie (tableau~\ref{tab:survie_sensibilite}) : avec la levée
 initiale exacte, le montant total ou le montant moyen par tour, les startups qui lèvent davantage ferment moins, et
-l'écart entre les groupes extrêmes reste de 7 à 8 points de survie à 5 ans. L'application permet de choisir la mesure
+l'écart entre les groupes extrêmes reste d'environ 7 à 8 points de survie à 5 ans. L'application permet de choisir la mesure
 (onglet « Survie »).
 
 \paragraph{Limites.} La date de fermeture est approximée ; une startup qui dure lève aussi davantage de tours (le lien
