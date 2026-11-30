@@ -1,7 +1,7 @@
 # Passation EDA — inférence statistique pour le dashboard Streamlit
 
 **De :** ZM (EDA / analyse statistique)  
-**Pour :** Wlid (dashboard Streamlit)  
+**Pour :** RSD17 (dashboard Streamlit)  
 **Branche :** `feature/zm-eda`  
 **Source :** `notebooks/01_eda.ipynb`, sections 10 à 19  
 **Périmètre de cette passation :** Phase 1 — inférence statistique formelle
@@ -11,7 +11,7 @@
 > tests. L'interface affichera la virgule française. Les noms de variables et de
 > fonctions Python restent en anglais.
 
-> **Principe de propriété.** ZM possède l'analyse EDA et ce document. Wlid
+> **Principe de propriété.** ZM possède l'analyse EDA et ce document. RSD17
 > possède l'implémentation du dashboard (`src/app.py`, `src/dashboard_eda.py`,
 > `src/app_data.py`, `src/app_insights.py`, `src/ui.py`, les tests et les
 > dépendances). ZM ne modifie aucun de ces fichiers.
@@ -38,7 +38,7 @@
 
 ## 1. Objet
 
-Ce document transmet à Wlid les résultats d'inférence statistique produits dans
+Ce document transmet à RSD17 les résultats d'inférence statistique produits dans
 `notebooks/01_eda.ipynb` et les spécifications nécessaires pour les intégrer au
 dashboard Streamlit.
 
@@ -94,7 +94,7 @@ labelled = targets.prepare_target(features_frame)
   à partir de la représentation texte (`"-"` → `NA`, puis conversion numérique),
   alors que la colonne de financement du dashboard est déjà parsée en numérique.
   Comparer les valeurs après conversion explicite, pas les dtypes.
-- Conséquence pour Wlid : les tests dynamiques peuvent être calculés avec
+- Conséquence pour RSD17 : les tests dynamiques peuvent être calculés avec
   `app_data.modeling_rows(data)`, sans reparser le CSV ni recalculer les
   variables.
 
@@ -248,7 +248,7 @@ Les éléments suivants ne font pas partie de cette passation :
 - missingness différentielle par issue dans l'onglet « Valeurs manquantes »
   (notebook §15.6 pour le financement et §15.7 pour l'année de création) ;
 - graphiques matplotlib du notebook : ils ne doivent pas être embarqués comme
-  images. Si un graphique est souhaité, Wlid le réimplémente avec Plotly et
+  images. Si un graphique est souhaité, RSD17 le réimplémente avec Plotly et
   `ui.chart`.
 
 ---
@@ -522,7 +522,7 @@ contrôlé.
 
 ### 6.6 Valeurs attendues pour les tests d'acceptation
 
-Wlid doit pouvoir retrouver exactement, sur l'ensemble labellisé complet :
+RSD17 doit pouvoir retrouver exactement, sur l'ensemble labellisé complet :
 
 - `n` chi-deux = **12 052**, catégories = **66**, « Other » = **2 415** ;
 - `chi2` = **715.992**, `ddl` = **65**, `p` = **2.215e-110**, `V` = **0.2437**,
@@ -711,7 +711,7 @@ médianes, réutiliser `app_data.fmt_int`, `app_data.fmt_pct` et `ui.fr_number`.
 
 ### 7.5 Cas limites à gérer
 
-Les filtres peuvent rendre une table dégénérée. Wlid doit prévoir :
+Les filtres peuvent rendre une table dégénérée. RSD17 doit prévoir :
 
 - `scope.empty` ou moins de deux classes dans `scope["target"]` → message
   d'information, pas de test.
@@ -729,7 +729,7 @@ Les filtres peuvent rendre une table dégénérée. Wlid doit prévoir :
 
 ### 7.6 Dépendances
 
-- Ajouter `scipy>=1.11` à `requirements.txt` (Wlid).
+- Ajouter `scipy>=1.11` à `requirements.txt` (RSD17).
 - Ne pas ajouter `statsmodels` : la correction de Holm est implémentée
   manuellement dans l'annexe B.
 - `pandas`, `numpy`, `plotly` et `streamlit` sont déjà présents.
@@ -739,7 +739,7 @@ Les filtres peuvent rendre une table dégénérée. Wlid doit prévoir :
 
 ### 7.7 Tests
 
-Wlid ajoute un fichier de tests, par exemple `tests/test_app_inference.py`,
+RSD17 ajoute un fichier de tests, par exemple `tests/test_app_inference.py`,
 avec des données synthétiques :
 
 - vérifier les formules sur une petite table connue (chi-deux, V, résidus,
@@ -755,7 +755,7 @@ doivent continuer à passer sans exception.
 
 ### 7.8 Documentation
 
-Wlid met à jour `docs/app_integration.md` : dans la table intitulée **« Pages »**,
+RSD17 met à jour `docs/app_integration.md` : dans la table intitulée **« Pages »**,
 ajouter **« 7. Tests statistiques »** à la ligne existante **Dashboard EDA**
 (qui liste déjà les éléments 1 à 6). Il ne s'agit pas d'une page applicative
 séparée. ZM ne modifie pas ce document.
@@ -833,7 +833,7 @@ effectués.
 
 ## 9. Répartition des responsabilités
 
-| Tâche | ZM | Wlid |
+| Tâche | ZM | RSD17 |
 |---|---|---|
 | Analyse EDA et notebook | oui | non |
 | Ce document de passation | oui | non |
@@ -846,7 +846,7 @@ effectués.
 | Revue des résultats affichés | oui | oui |
 
 ZM ne modifie pas `src/`, `tests/`, `requirements*.txt`, `data/` ni les
-documents existants. Wlid reste propriétaire de l'implémentation et de
+documents existants. RSD17 reste propriétaire de l'implémentation et de
 l'interface.
 
 ---
@@ -904,7 +904,7 @@ Holm :
 
 ## Annexe B — Implémentation de référence
 
-Ces fonctions sont la référence du notebook. Wlid peut les copier dans
+Ces fonctions sont la référence du notebook. RSD17 peut les copier dans
 `src/app_data.py` ou dans un nouveau module `src/app_inference.py`, en
 conservant les noms anglais.
 
@@ -1016,13 +1016,13 @@ Notes d'implémentation :
 - `mann_whitney_report` suppose `n_success > 0` et `n_failure > 0`.
 - `holm_adjust` reçoit les p-values brutes dans l'ordre de la famille ; il
   retourne un tableau dans le même ordre.
-- `holm_adjust` suppose des p-values finies. Wlid doit traiter les `NaN`
+- `holm_adjust` suppose des p-values finies. RSD17 doit traiter les `NaN`
   avant l'appel (les exclure de la famille ou afficher un message) ; sinon la
   correction propage `NaN`.
 - Le label interne `"Other"` peut être remplacé par `"Autres"` pour
   l'affichage, à condition que ce libellé ne collisionne pas avec une
   modalité réelle. Dans le jeu actuel, aucune modalité ne s'appelle
-  `Other`/`Autres` ; Wlid peut ajouter une assertion défensive.
+  `Other`/`Autres` ; RSD17 peut ajouter une assertion défensive.
 
 ---
 

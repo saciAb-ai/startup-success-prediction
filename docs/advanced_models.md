@@ -17,7 +17,7 @@ Ce module couvre les deux modeles avances du mini-projet :
   a une frontiere de decision complexe apres standardisation.
 
 Il ne remplace pas les modeles classiques (Zero-R, KNN, Decision Tree, Naive
-Bayes), qui restent du perimetre de `sido`.
+Bayes), qui restent du perimetre de `CS23`.
 
 ---
 

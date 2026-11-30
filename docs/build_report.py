@@ -1,4 +1,4 @@
-"""Genere ``docs/Rapport_Projet.pdf`` a partir de ``docs/Rapport_Projet.md``.
+"""Genere ``docs/Rapport_MiniProject.pdf`` (livrable) a partir de ``docs/Rapport_Projet.md``.
 
 Contribution CS30. Le script ne contient aucun resultat : il ne fait que mettre
 en page la source Markdown (titres, paragraphes, listes et tableaux). Les
@@ -31,7 +31,7 @@ from reportlab.platypus import (
 
 DOCS_DIR = Path(__file__).resolve().parent
 SOURCE = DOCS_DIR / "Rapport_Projet.md"
-OUTPUT = DOCS_DIR / "Rapport_Projet.pdf"
+OUTPUT = DOCS_DIR / "Rapport_MiniProject.pdf"
 
 PAGE_WIDTH, PAGE_HEIGHT = A4
 MARGIN = 2.0 * cm
@@ -347,7 +347,7 @@ def main() -> None:
         topMargin=MARGIN,
         bottomMargin=2.0 * cm,
         title="Rapport de mini-projet Data Mining - Startup Success Prediction",
-        author="CS30",
+        author="Equipe (SA, TAS, CS23, BL, ZM/CS30, RSD17)",
         subject="EDA, tests statistiques et resultats de classification",
         creator="docs/build_report.py",
     )
