@@ -191,6 +191,28 @@ def main() -> None:
         hp.append([tex(comparison["models"][key]["display_name"]), f"\\footnotesize {tex(text)}"])
     write("hyperparametres", "Modèle & Hyperparamètres retenus (GridSearchCV, train)", hp, "lp{10cm}")
 
+    # Significativité et incertitude (src/compare_significance.py)
+    significance_path = ROOT / "reports" / "significance.json"
+    if significance_path.is_file():
+        significance = json.loads(significance_path.read_text(encoding="utf-8"))
+        final = significance["final"]
+        rows = []
+        for key, e in significance["models"].items():
+            f1_low, f1_high = e["bootstrap_95"]["f1_macro"]
+            auc_low, auc_high = e["bootstrap_95"]["roc_auc"]
+            name = tex(e["display_name"])
+            if key == final:
+                rows.append([f"\\textbf{{{name}}}", fr(e["cv_mean"]), "--", "--",
+                             f"{fr(e['test_f1_macro'])} [{fr(f1_low, 3)} ; {fr(f1_high, 3)}]",
+                             f"{fr(e['test_roc_auc'])} [{fr(auc_low, 3)} ; {fr(auc_high, 3)}]", "--"])
+            else:
+                t, m = e["vs_final_ttest"], e["vs_final_mcnemar"]
+                rows.append([name, fr(e["cv_mean"]), fr(-t["mean_diff"]), fr(t["p"], 3),
+                             f"{fr(e['test_f1_macro'])} [{fr(f1_low, 3)} ; {fr(f1_high, 3)}]",
+                             f"{fr(e['test_roc_auc'])} [{fr(auc_low, 3)} ; {fr(auc_high, 3)}]", fr(m["p"], 3)])
+        write("significativite", "Modèle & F1 CV & Écart & $p$ (t corrigé) & F1 test [IC 95 \\%] & ROC-AUC test [IC 95 \\%] & $p$ (McNemar)",
+              rows, "lrrrrrr")
+
     # Kaplan-Meier
     data = app_survival.survival_frame(frame)
     curves = app_survival.group_curves(data)

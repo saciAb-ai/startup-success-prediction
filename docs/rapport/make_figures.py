@@ -42,7 +42,7 @@ plt.rcParams.update({"figure.dpi": 150, "font.size": 9, "axes.spines.top": False
 
 
 def save(fig, name: str) -> None:
-    fig.savefig(OUT / f"{name}.pdf")
+    fig.savefig(OUT / f"{name}.pdf", metadata={"CreationDate": None})  # PDF identique d'une génération à l'autre
     plt.close(fig)
     print("figure", name)
 
@@ -220,6 +220,37 @@ def main() -> None:
     ax.legend(frameon=False, title="Montant total levé", fontsize=7)
     ax.set_title("Kaplan-Meier : survie selon le montant levé (IC 95 %)")
     save(fig, "kaplan_meier")
+
+    # 14-15. Courbe d'apprentissage et calibration (src/compare_significance.py)
+    significance_path = ROOT / "reports" / "significance.json"
+    if significance_path.is_file():
+        significance = json.loads(significance_path.read_text(encoding="utf-8"))
+        curve = significance["learning_curve"]
+        fig, ax = plt.subplots(figsize=(4.6, 2.8))
+        ax.plot(curve["train_sizes"], curve["train_mean"], "o-", color=ORANGE, label="Entraînement")
+        valid = np.array(curve["valid_mean"])
+        std = np.array(curve["valid_std"])
+        ax.plot(curve["train_sizes"], valid, "o-", color=BLUE, label="Validation croisée")
+        ax.fill_between(curve["train_sizes"], valid - std, valid + std, color=BLUE, alpha=0.15)
+        ax.set_xlabel("Lignes d'entraînement")
+        ax.set_ylabel("F1 macro")
+        ax.legend(frameon=False, fontsize=7)
+        ax.set_title("Courbe d'apprentissage du modèle final")
+        save(fig, "courbe_apprentissage")
+
+        fig, ax = plt.subplots(figsize=(3.6, 3.2))
+        ax.plot([0, 1], [0, 1], "--", color=GREY, label="Calibration parfaite")
+        styles = {"stacking": (BLUE, "o"), "lightgbm": (ORANGE, "s"), "logreg_elasticnet": ("#CC79A7", "^")}
+        for key, (color, marker) in styles.items():
+            entry = significance["models"].get(key)
+            if entry and "calibration" in entry:
+                ax.plot(entry["calibration"]["predicted"], entry["calibration"]["observed"], marker=marker, color=color,
+                        label=f"{entry['display_name'].split(' (')[0]} (Brier {entry['brier']:.3f})".replace(".", ","))
+        ax.set_xlabel("Score moyen prédit (décile)")
+        ax.set_ylabel("Part réelle de succès")
+        ax.legend(frameon=False, fontsize=6.5, loc="upper left")
+        ax.set_title("Calibration sur le test")
+        save(fig, "calibration")
 
     # Chiffres utilisés dans le texte
     facts = {
