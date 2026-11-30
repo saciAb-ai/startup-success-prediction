@@ -1,9 +1,12 @@
+# Versions qui ont produit models/final_pipeline.joblib (comparaison du 2026-11-30).
+# Épingler scikit-learn / joblib / LightGBM / XGBoost évite qu'une mise à jour
+# casse le rechargement du modèle exporté.
 pandas>=2.2
 numpy>=1.26
-scikit-learn>=1.4
+scikit-learn==1.9.1
+joblib==1.6.0
+xgboost==3.4.1
+lightgbm==4.7.0
 streamlit>=1.40
 plotly>=5.18
-joblib>=1.3
 scipy>=1.11
-xgboost>=3.2
-lightgbm>=4.5

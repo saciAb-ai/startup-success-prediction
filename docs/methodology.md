@@ -3,11 +3,11 @@
 > **Projet :** Classification des issues observées des startups à partir de leurs caractéristiques initiales  
 > **Parcours :** Classification supervisée  
 > **Dataset :** Crunchbase / Kaggle  
-> **Statut :** protocole fixé au début du projet, **avant tout résultat**, puis appliqué tel quel. Les résultats obtenus sont dans [`Rapport_Projet.md`](Rapport_Projet.md) et le choix du modèle final dans [`final_model_decision.md`](final_model_decision.md).  
+> **Statut :** protocole de référence du projet, appliqué uniformément à tous les modèles. Le **critère de classement** (F1 macro en validation croisée) n'a pas été modifié après les résultats ; les ajustements documentés (variables, données, ajout de modèles) sont listés en section 5. Les résultats obtenus sont dans [`Rapport_Projet.md`](Rapport_Projet.md) et le choix du modèle final dans [`final_model_decision.md`](final_model_decision.md).  
 
 ## 1. Problématique et objectif business
 
-**Rôle de ce document :** il fixe la question, la cible, les variables, le découpage et le critère de choix **avant** l'entraînement des modèles, pour qu'aucun choix ne soit fait en regardant le jeu de test. Les effectifs « annoncés » ci-dessous sont ceux de la page Kaggle ; les effectifs vérifiés sur le CSV de l'équipe sont précisés en section 3 et dans le rapport.
+**Rôle de ce document :** il définit la question, la cible, les variables, le découpage et le critère de choix, pour qu'aucun choix ne soit fait en regardant le jeu de test. Les ajustements en cours de projet sont documentés en section 5. Les effectifs « annoncés » ci-dessous sont ceux de la page Kaggle ; les effectifs vérifiés sur le CSV de l'équipe sont précisés en section 3 et dans le rapport.
 
 **Question étudiée :** parmi les startups historiques ayant connu une acquisition, une introduction en bourse ou une fermeture, peut-on distinguer leur issue à partir de caractéristiques disponibles au début de leur activité ?
 
@@ -121,4 +121,4 @@ Le déploiement en ligne est **facultatif** ; le fonctionnement **local** est ob
 
 ---
 
-**Remarque :** ce protocole a été rédigé avant l'expérimentation et n'a pas été modifié pour améliorer les scores. Les seuls ajustements, documentés, sont : l'exclusion de `founding_month` (artefact de saisie : 42,6 % des dates au 1er janvier), le retrait des lignes ISR du CSV de référence, et l'ajout de deux modèles complémentaires (XGBoost et AdaBoost) évalués avec exactement le même protocole. Le critère commun de l'équipe, utilisé pour régler chaque modèle (section 5, point 7) puis pour choisir le modèle final, est le **F1 macro en validation croisée** sur le train ; le score de test ne sert jamais à choisir.
+**Remarque :** ce protocole n'a pas été modifié pour améliorer les scores. Les ajustements, documentés, sont : l'exclusion de `founding_month` (artefact de saisie : 42,6 % des dates au 1er janvier), le retrait des lignes ISR du CSV de référence, et l'ajout de modèles complémentaires (XGBoost, AdaBoost, LightGBM, régression ElasticNet et Stacking) évalués avec exactement le même protocole. Le critère commun de l'équipe, utilisé pour régler chaque modèle (section 5, point 7) puis pour choisir le modèle final, est le **F1 macro en validation croisée** sur le train ; le score de test ne sert jamais à choisir.
