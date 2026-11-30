@@ -85,8 +85,12 @@ def outcome_split(rate: float | None, known: int) -> None:
     )
 
 
-def style_figure(fig, height: int | None = None, legend: bool = True):
-    """Applique l'identité visuelle à une figure Plotly (chiffres au format français)."""
+def style_figure(fig, height: int | None = None, legend: bool = True, legend_below: bool = False):
+    """Applique l'identité visuelle à une figure Plotly (chiffres au format français).
+
+    ``legend_below`` place la légende sous le graphique : utile dans une colonne
+    étroite, où une légende longue passerait sur plusieurs lignes et recouvrirait le titre.
+    """
     fig.update_layout(
         template="plotly_white",
         separators=", ",
@@ -101,14 +105,19 @@ def style_figure(fig, height: int | None = None, legend: bool = True):
     )
     fig.update_xaxes(gridcolor=GRID, zerolinecolor=GRID, linecolor=GRID)
     fig.update_yaxes(gridcolor=GRID, zerolinecolor=GRID, linecolor=GRID)
+    if legend_below:
+        fig.update_layout(
+            legend={"orientation": "h", "yanchor": "top", "y": -0.18, "x": 0, "title": {"text": ""}},
+            margin={"l": 8, "r": 8, "t": 48, "b": 8},
+        )
     if height is not None:
         fig.update_layout(height=height)
     return fig
 
 
-def chart(fig, key: str, height: int | None = None, legend: bool = True) -> None:
+def chart(fig, key: str, height: int | None = None, legend: bool = True, legend_below: bool = False) -> None:
     """Affiche une figure Plotly stylée et interactive (survol, zoom, export PNG)."""
-    st.plotly_chart(style_figure(fig, height, legend), key=key, theme=None, config=PLOTLY_CONFIG)
+    st.plotly_chart(style_figure(fig, height, legend, legend_below), key=key, theme=None, config=PLOTLY_CONFIG)
 
 
 def fr_number(value, digits: int = 2):

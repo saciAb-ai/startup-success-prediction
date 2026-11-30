@@ -130,3 +130,13 @@ def test_versioned_comparison_designates_the_stacking():
     table, best = results
     assert best == "stacking" and len(table) == 11
     assert table.iloc[0]["clé"] == "stacking"
+
+
+def test_load_significance_reads_or_returns_none(tmp_path):
+    assert app_data.load_significance(tmp_path / "absent.json") is None
+    bad = tmp_path / "bad.json"
+    bad.write_text('{"models": {}}', encoding="utf-8")
+    assert app_data.load_significance(bad) is None
+    good = tmp_path / "good.json"
+    good.write_text('{"final": "stacking", "models": {"stacking": {}}}', encoding="utf-8")
+    assert app_data.load_significance(good)["final"] == "stacking"

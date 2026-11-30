@@ -79,7 +79,7 @@ def _benchmark() -> None:
             xaxis={"title": "F1 macro (CV, train)", "range": [0.3, 0.75]}, yaxis={"title": ""},
             yaxis_categoryorder="array", yaxis_categoryarray=list(table["Modèle"]),
         )
-        ui.chart(figure, key="models_cv_chart", height=140 + 32 * len(table))
+        ui.chart(figure, key="models_cv_chart", height=220 + 32 * len(table), legend_below=True)
     with right:
         long = table.melt(id_vars=["Modèle"], value_vars=["F1 macro (test)", "ROC-AUC (test)"], var_name="métrique")
         figure = px.bar(
@@ -89,7 +89,7 @@ def _benchmark() -> None:
             category_orders={"Modèle": list(table["Modèle"])[::-1]},
         )
         figure.update_xaxes(range=[0.3, 0.8])
-        ui.chart(figure, key="models_test_chart", height=140 + 32 * len(table))
+        ui.chart(figure, key="models_test_chart", height=220 + 32 * len(table), legend_below=True)
 
     shown = table.iloc[::-1].drop(columns="clé").copy()
     for column in ("F1 macro (CV)", "écart-type CV", "F1 macro (test)", "ROC-AUC (test)", "Accuracy équilibrée (test)"):
@@ -100,6 +100,8 @@ def _benchmark() -> None:
         "Le test n'a servi qu'une fois, après le choix. Zero-R (classe majoritaire) est la référence à battre ; "
         "les écarts entre les meilleurs modèles sont du même ordre que l'écart-type entre folds."
     )
+
+    _significance()
 
     names = {entry.get("display_name", key): key for key, entry in payload["models"].items()}
     default = list(names).index(payload["models"][best]["display_name"]) if best in payload["models"] else 0
@@ -120,6 +122,38 @@ def _benchmark() -> None:
             xaxis={"title": "Classe prédite"}, yaxis={"title": "Classe réelle", "autorange": "reversed"},
         )
         ui.chart(figure, key="models_confusion_chart", height=380, legend=False)
+
+
+def _significance() -> None:
+    """Tests de significativité et intervalles de confiance (reports/significance.json)."""
+    payload = app_data.load_significance()
+    if payload is None:
+        return
+    st.markdown("##### Les écarts entre les meilleurs modèles sont-ils significatifs ?")
+    final = payload["final"]
+    rows = []
+    for key, entry in payload["models"].items():
+        f1_low, f1_high = entry["bootstrap_95"]["f1_macro"]
+        auc_low, auc_high = entry["bootstrap_95"]["roc_auc"]
+        is_final = key == final
+        rows.append(
+            {
+                "Modèle": ("★ " if is_final else "") + entry["display_name"],
+                "F1 CV (mêmes plis)": ui.fr_number(entry["cv_mean"], 4),
+                "p (t-test corrigé)": "—" if is_final else ui.fr_number(entry["vs_final_ttest"]["p"], 3),
+                "F1 test [IC 95 %]": f"{ui.fr_number(entry['test_f1_macro'], 3)} [{ui.fr_number(f1_low, 3)} ; {ui.fr_number(f1_high, 3)}]",
+                "ROC-AUC test [IC 95 %]": f"{ui.fr_number(entry['test_roc_auc'], 3)} [{ui.fr_number(auc_low, 3)} ; {ui.fr_number(auc_high, 3)}]",
+                "p (McNemar)": "—" if is_final else ui.fr_number(entry["vs_final_mcnemar"]["p"], 3),
+                "Brier": ui.fr_number(entry["brier"], 4) if "brier" in entry else "—",
+            }
+        )
+    st.dataframe(pd.DataFrame(rows), hide_index=True)
+    st.caption(
+        "Comparaison au modèle final : t-test de Nadeau-Bengio sur les mêmes 5 plis (corrige le recouvrement des plis), "
+        "test exact de McNemar sur le test, intervalles de confiance par bootstrap (2 000 tirages). Aucune p-value "
+        "n'est inférieure à 0,05 : les meilleurs modèles sont statistiquement équivalents ; le modèle final applique la "
+        "règle fixée à l'avance. Score de Brier : erreur des probabilités (plus bas = mieux calibré)."
+    )
 
 
 def _batch(loaded: models.LoadedModel | None) -> None:
