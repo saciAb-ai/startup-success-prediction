@@ -50,6 +50,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CLASSICAL = PROJECT_ROOT / "reports" / "cs23_classical_results.json"
 DEFAULT_ADVANCED = PROJECT_ROOT / "reports" / "advanced_models_results.json"
 DEFAULT_ENSEMBLE = PROJECT_ROOT / "reports" / "cs23_ensemble_results.json"
+DEFAULT_STACKING = PROJECT_ROOT / "reports" / "stacking_results.json"
 DEFAULT_JSON_OUTPUT = PROJECT_ROOT / "reports" / "models_comparison.json"
 DEFAULT_MD_OUTPUT = PROJECT_ROOT / "reports" / "models_comparison.md"
 
@@ -67,7 +68,13 @@ MODEL_ORDER: tuple[str, ...] = (
 )
 
 # Modeles complementaires (facultatifs) : presents si leur source est fournie.
-OPTIONAL_MODEL_ORDER: tuple[str, ...] = ("xgboost", "adaboost")
+OPTIONAL_MODEL_ORDER: tuple[str, ...] = (
+    "xgboost",
+    "adaboost",
+    "lightgbm",
+    "logreg_elasticnet",
+    "stacking",
+)
 
 MODEL_NAMES: dict[str, str] = {
     "zero_r": "Zero-R",
@@ -78,6 +85,9 @@ MODEL_NAMES: dict[str, str] = {
     "svm": "SVM",
     "xgboost": "XGBoost",
     "adaboost": "AdaBoost",
+    "lightgbm": "LightGBM",
+    "logreg_elasticnet": "Reg. logistique ElasticNet",
+    "stacking": "Stacking (RF + LightGBM + ElasticNet)",
 }
 
 MODEL_GROUPS: dict[str, str] = {
@@ -89,6 +99,9 @@ MODEL_GROUPS: dict[str, str] = {
     "svm": "avances",
     "xgboost": "ensemblistes",
     "adaboost": "ensemblistes",
+    "lightgbm": "ensemblistes",
+    "logreg_elasticnet": "lineaires",
+    "stacking": "stacking",
 }
 
 # Effectifs attendus du CSV de reference sans ISR (consigne SA).
@@ -293,6 +306,7 @@ def build_comparison(
     classical_path: str | Path = DEFAULT_CLASSICAL,
     advanced_path: str | Path = DEFAULT_ADVANCED,
     ensemble_path: str | Path | None = None,
+    stacking_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Charge les sources et construit la comparaison complete.
 
@@ -302,14 +316,18 @@ def build_comparison(
     classical = load_source(classical_path)
     advanced = load_source(advanced_path)
     ensemble = load_source(ensemble_path) if ensemble_path is not None else None
-    extra = (ensemble,) if ensemble is not None else ()
+    stacking = load_source(stacking_path) if stacking_path is not None else None
+    extra = tuple(source for source in (ensemble, stacking) if source is not None)
 
     classical_versions = dict(classical.get("versions") or {})
     advanced_versions = dict(advanced.get("versions") or {})
     ensemble_versions = dict(ensemble.get("versions") or {}) if ensemble else {}
+    stacking_versions = dict(stacking.get("versions") or {}) if stacking else {}
     compared_versions = [classical_versions, advanced_versions]
     if ensemble is not None:
         compared_versions.append(ensemble_versions)
+    if stacking is not None:
+        compared_versions.append(stacking_versions)
 
     checks = protocol_checks(classical, advanced, *extra)
     models = collect_models([classical, advanced, *extra])
@@ -322,6 +340,7 @@ def build_comparison(
             "classical": _display_path(classical_path),
             "advanced": _display_path(advanced_path),
             "ensemble": _display_path(ensemble_path) if ensemble_path is not None else None,
+            "stacking": _display_path(stacking_path) if stacking_path is not None else None,
         },
         "protocol": {
             "data_path": "data/raw/startup_data.csv",
@@ -346,6 +365,7 @@ def build_comparison(
             "classical": classical_versions,
             "advanced": advanced_versions,
             "ensemble": ensemble_versions,
+            "stacking": stacking_versions,
             "versions_comparable": bool(
                 all(compared_versions)
                 and all(
@@ -470,23 +490,16 @@ def format_markdown(comparison: Mapping[str, Any]) -> str:
 
     add("## 3. Versions")
     add("")
-    c_versions = comparison["versions"]["classical"]
-    a_versions = comparison["versions"]["advanced"]
-    e_versions = comparison["versions"].get("ensemble") or {}
-    with_ensemble = bool(comparison.get("source_files", {}).get("ensemble"))
-    if with_ensemble:
-        add("| Bibliotheque | Classiques | Avances | Ensemblistes |")
-        add("|---|---|---|---|")
-    else:
-        add("| Bibliotheque | Classiques | Avances |")
-        add("|---|---|---|")
-    for key in ("python", "numpy", "pandas", "scikit-learn", "joblib", "xgboost"):
-        if key == "xgboost" and not with_ensemble:
-            continue
-        row = f"| {key} | {_versions_row(c_versions, key)} | {_versions_row(a_versions, key)} |"
-        if with_ensemble:
-            row += f" {_versions_row(e_versions, key)} |"
-        add(row)
+    sources = [("Classiques", "classical"), ("Avances", "advanced")]
+    files = comparison.get("source_files", {})
+    sources += [(title, key) for title, key in (("Ensemblistes", "ensemble"), ("Stacking", "stacking")) if files.get(key)]
+    add("| Bibliotheque | " + " | ".join(title for title, _ in sources) + " |")
+    add("|---|" + "---|" * len(sources))
+    libraries = ["python", "numpy", "pandas", "scikit-learn", "joblib"]
+    libraries += [name for name, key in (("xgboost", "ensemble"), ("lightgbm", "stacking")) if files.get(key)]
+    for library in libraries:
+        cells = [_versions_row(comparison["versions"].get(key) or {}, library) for _, key in sources]
+        add(f"| {library} | " + " | ".join(cells) + " |")
     add("")
     if not comparison["versions"]["versions_comparable"]:
         add(
@@ -570,6 +583,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="JSON des modeles ensemblistes (facultatif ; ignore s'il est absent)",
     )
     parser.add_argument(
+        "--stacking",
+        default=str(DEFAULT_STACKING),
+        help="JSON du Stacking, de LightGBM et d'ElasticNet (facultatif ; ignore s'il est absent)",
+    )
+    parser.add_argument(
         "--no-ensemble",
         action="store_true",
         help="comparer uniquement les six modeles imposes",
@@ -583,7 +601,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     ensemble = None
     if not args.no_ensemble and Path(args.ensemble).is_file():
         ensemble = args.ensemble
-    comparison = build_comparison(args.classical, args.advanced, ensemble)
+    stacking = None
+    if not args.no_ensemble and Path(args.stacking).is_file():
+        stacking = args.stacking
+    comparison = build_comparison(args.classical, args.advanced, ensemble, stacking)
     json_path, md_path = write_reports(comparison, args.json, args.md)
 
     models = comparison["models"]

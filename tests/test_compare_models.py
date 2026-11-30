@@ -208,7 +208,7 @@ def test_build_comparison_adds_optional_ensemble_models(tmp_path: Path) -> None:
 
     comparison = cm.build_comparison(classical, advanced, ensemble)
 
-    assert list(comparison["models"]) == list(cm.MODEL_ORDER + cm.OPTIONAL_MODEL_ORDER)
+    assert list(comparison["models"]) == list(cm.MODEL_ORDER) + ["xgboost", "adaboost"]
     assert comparison["models"]["xgboost"]["group"] == "ensemblistes"
     assert comparison["protocol_ok"] is True
     assert "XGBoost" in cm.format_markdown(comparison)
@@ -286,3 +286,23 @@ def test_collect_models_rejects_a_missing_model() -> None:
 def test_collect_models_rejects_duplicates() -> None:
     with pytest.raises(ValueError):
         cm.collect_models([_classical_payload(), _classical_payload()])
+
+
+def test_build_comparison_adds_stacking_source_and_ranks_it(tmp_path: Path) -> None:
+    classical = _write(tmp_path / "classical.json", _classical_payload())
+    advanced = _write(tmp_path / "advanced.json", _advanced_payload())
+    ensemble = _write(tmp_path / "ensemble.json", _ensemble_payload())
+    stacking_payload = _classical_payload()
+    stacking_payload["models"] = {
+        "lightgbm": {"best_params": {}, "cv_score": 0.705, "cv_std": 0.01, "test": _test_block(0.70)},
+        "logreg_elasticnet": {"best_params": {}, "cv_score": 0.70, "cv_std": 0.01, "test": _test_block(0.69)},
+        "stacking": {"best_params": {}, "cv_score": 0.72, "cv_std": 0.01, "test": _test_block(0.71)},
+    }
+    stacking = _write(tmp_path / "stacking.json", stacking_payload)
+
+    comparison = cm.build_comparison(classical, advanced, ensemble, stacking)
+
+    assert list(comparison["models"])[-3:] == ["lightgbm", "logreg_elasticnet", "stacking"]
+    assert comparison["selection"]["best"] == "stacking"
+    assert comparison["protocol_ok"] is True
+    assert "| Stacking |" in cm.format_markdown(comparison)

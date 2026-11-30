@@ -37,7 +37,7 @@ Usage
 
     python src/export_final_model.py --model random_forest
     python src/export_final_model.py --model svm
-    python src/export_final_model.py --model xgboost --final
+    python src/export_final_model.py --model stacking --final
     python src/export_final_model.py --model random_forest --output /tmp/final.joblib
 
 Le jeu de test n'est PAS utilise : les metriques de test sont relues dans
@@ -67,6 +67,7 @@ import sklearn
 import models
 import train_advanced as ta
 import train_ensemble as te
+import train_stacking as ts
 
 DEFAULT_OUTPUT = Path("models/final_pipeline.joblib")
 
@@ -76,11 +77,16 @@ MODEL_NAMES: dict[str, str] = {
     "svm": "SVM",
     "xgboost": "XGBoost",
     "adaboost": "AdaBoost",
+    "lightgbm": "LightGBM",
+    "logreg_elasticnet": "Régression logistique ElasticNet",
+    "stacking": "Stacking (Random Forest + LightGBM + ElasticNet)",
 }
 
 # Fichier de resultats qui contient les hyperparametres de chaque modele.
 ENSEMBLE_MODELS = frozenset({"xgboost", "adaboost"})
+STACKING_MODELS = frozenset({"lightgbm", "logreg_elasticnet", "stacking"})
 DEFAULT_ENSEMBLE_RESULTS = te.RESULTS_PATH
+DEFAULT_STACKING_RESULTS = ts.RESULTS_PATH
 
 # Statuts inscrits dans les metadonnees.
 EXPORT_STATUS = "candidate_not_validated"
@@ -93,11 +99,24 @@ def default_results_path(model_name: str) -> Path:
     """Fichier de resultats a lire pour ``model_name``."""
     if model_name in ENSEMBLE_MODELS:
         return Path(DEFAULT_ENSEMBLE_RESULTS)
+    if model_name in STACKING_MODELS:
+        return Path(DEFAULT_STACKING_RESULTS)
     return Path(ta.DEFAULT_RESULTS_PATH)
 
 
 def build_untrained_pipeline(model_name: str, best_params: Mapping[str, Any]):
     """Pipeline NON entraine du protocole commun, avec les parametres retenus."""
+    if model_name == "stacking":
+        return ts.build_stacking(
+            best_params.get("random_forest"),
+            best_params.get("lightgbm"),
+            best_params.get("logreg_elasticnet"),
+            n_jobs=-1,
+        )
+    if model_name == "lightgbm":
+        return ts.build_lightgbm(**{k.replace("model__", ""): v for k, v in best_params.items()})
+    if model_name == "logreg_elasticnet":
+        return ts.build_elasticnet(**{k.replace("model__", ""): v for k, v in best_params.items()})
     if model_name not in ENSEMBLE_MODELS:
         return ta.build_pipeline_from_params(model_name, best_params)
     builder = te.build_xgboost if model_name == "xgboost" else te.build_adaboost
@@ -141,6 +160,7 @@ def build_metadata(
     dataset: Mapping[str, Any],
     trained_by: str = "bl7j",
     final: bool = False,
+    cv_f1_macro: float | None = None,
 ) -> dict[str, Any]:
     """Construit les metadonnees du pipeline candidat (format ``src/models.py``).
 
@@ -175,6 +195,7 @@ def build_metadata(
             key.replace("model__", ""): value
             for key, value in best_params.items()
         },
+        "cv_f1_macro": cv_f1_macro,
         "test_metrics": metrics,
         "dataset": {
             "raw_rows": dataset.get("raw_rows"),
@@ -264,6 +285,7 @@ def run_export(
         dataset=dataset,
         trained_by=trained_by,
         final=final,
+        cv_f1_macro=entry.get("cv_score", entry.get("best_cv_score")),
     )
     path = export_pipeline(pipeline, output, metadata)
     return {
