@@ -1,6 +1,6 @@
 # Fiche d'oral — modèles avancés (Random Forest et SVM)
 
-> Rédigée par `bl` (GitHub `bl7j`) pour la soutenance du mini-projet.
+> Rédigée par RSD16 (GitHub `bl7j`) pour la soutenance du mini-projet.
 > Toutes les valeurs proviennent des exécutions réelles du module
 > `src/train_advanced.py` sur `data/raw/startup_data.csv` (version actuelle de
 > `main`, filtrée sans les startups `operating`).

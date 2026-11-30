@@ -1,7 +1,7 @@
 # Passation - donnees et pretraitement
 
-**De :** `tas` (donnees / nettoyage et pretraitement)
-**Pour :** `CS23` (modeles classiques), `bl` (modeles avances), `RSD17` (application Streamlit)
+**De :** CS28 (donnees / nettoyage et pretraitement)
+**Pour :** `CS23` (modeles classiques), RSD16 (modeles avances), `RSD17` (application Streamlit)
 **Etat :** `src/data_loader.py`, `src/features.py`, `src/preprocessing.py` sont dans `main`.
 
 Ce document repond a une seule question : comment brancher votre code sur les
@@ -77,7 +77,7 @@ change, le pretraitement suit sans modification. Ne codez pas ces listes en dur.
 
 ## 3. Utilisation selon votre role
 
-### CS23 et bl : modeles
+### CS23 et RSD16 : modeles
 
 ```python
 from preprocessing import build_pipeline, feature_names_out
@@ -187,4 +187,4 @@ sur le vrai dataset, avec les sorties attendues.
    donner la reponse au modele (`splitting.FORBIDDEN_FEATURES`).
 
 Questions sur cette partie : passer par un commentaire sur la PR ou ouvrir une
-issue avec le code `tas`.
+issue avec le code CS28.

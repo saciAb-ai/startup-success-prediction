@@ -1,6 +1,6 @@
 # Section de rapport — Modèles avancés (Random Forest et SVM)
 
-> Rédigée par `bl` (GitHub `bl7j`) pour le rapport final du mini-projet.
+> Rédigée par RSD16 (GitHub `bl7j`) pour le rapport final du mini-projet.
 > Toutes les valeurs proviennent des exécutions réelles sur
 > `data/raw/startup_data.csv` (version actuelle de `main`, filtrée sans ISR).
 > Les résultats détaillés sont dans `reports/` et la note technique dans

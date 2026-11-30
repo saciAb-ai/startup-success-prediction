@@ -1,6 +1,6 @@
 # Export du pipeline final (ou d'un candidat) pour l'application
 
-> Rédigé par `bl` (GitHub `bl7j`).
+> Rédigé par RSD16 (GitHub `bl7j`).
 > Le contrat d'intégration est défini dans `docs/app_integration.md` et vérifié
 > par `src/models.py`.
 
