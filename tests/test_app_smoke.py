@@ -104,3 +104,12 @@ def test_profile_page_shows_the_model_status(dataset_csv, tmp_path, monkeypatch,
     assert not app.exception
     texts = [element.value for element in (*app.caption, *app.warning)]
     assert any(expected in text for text in texts)
+
+
+def test_about_page_shows_results_and_team(dataset_csv, tmp_path, monkeypatch):
+    monkeypatch.setenv("STARTUP_MODEL_PATH", str(tmp_path / "absent.joblib"))
+    app = _run_app("À propos")
+    assert not app.exception
+    columns = [frame.value.columns.tolist() for frame in app.dataframe]
+    assert ["Code étudiant", "Rôle"] in columns
+    assert any("F1 macro (CV)" in cols for cols in columns)

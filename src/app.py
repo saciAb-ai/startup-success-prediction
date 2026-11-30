@@ -118,8 +118,36 @@ def about_page(frame: pd.DataFrame) -> None:
             "- Aucune garantie de prédiction à horizon fixe.\n"
             "- Un lien statistique n'est pas une cause."
         )
+    _results_section()
     st.info(app_data.DISCLAIMER, icon=":material/info:")
     st.caption("Source : Kaggle, « Startup Success/Fail Dataset from Crunchbase ».")
+
+
+def _results_section() -> None:
+    """Résultats des modèles et rôles de l'équipe (codes étudiants)."""
+    results = app_data.model_results()
+    left, right = st.columns([3, 2], gap="large")
+    with left:
+        st.markdown("##### :material/leaderboard: Les modèles comparés")
+        if results is None:
+            st.caption("Tableau comparatif introuvable : lancer `python src/compare_models.py`.")
+        else:
+            table, best = results
+            shown = table.assign(
+                Modèle=[f"★ {name}" if key == best else name for key, name in zip(table["clé"], table["Modèle"])]
+            ).drop(columns="clé")
+            for column in ("F1 macro (CV)", "F1 macro (test)", "ROC-AUC (test)"):
+                shown[column] = [ui.fr_number(value, 4) if pd.notna(value) else "—" for value in shown[column]]
+            st.dataframe(shown, hide_index=True)
+            st.caption(
+                "★ modèle final : premier selon le critère fixé à l'avance, le F1 macro en validation croisée "
+                "(le test ne sert pas à choisir). Mêmes données, mêmes variables, même découpage pour tous."
+            )
+    with right:
+        st.markdown("##### :material/groups: L'équipe")
+        st.dataframe(
+            pd.DataFrame(app_data.TEAM_ROLES, columns=["Code étudiant", "Rôle"]), hide_index=True
+        )
 
 
 def prediction_page(frame: pd.DataFrame) -> None:

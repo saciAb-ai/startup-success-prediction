@@ -20,7 +20,7 @@ Autre emplacement : variable d'environnement `STARTUP_DATA_PATH`.
 |---|---|
 | Dashboard EDA | 1. statistiques descriptives ; 2. valeurs manquantes, et leur comparaison entre succès et échecs (chi-deux 2 × 2 par variable) ; 3. histogrammes + KDE ; 4. fréquences catégorielles ; 5. corrélations (Spearman/Pearson, V de Cramér) ; 6. filtres interactifs (issue, pays, secteur, années) ; 7. tests statistiques (chi-deux secteur × issue avec résidus de Pearson, V de Cramér et sensibilité ; Mann-Whitney sur l'année de création et le financement ; correction de Holm ; taux de succès par pays ou par secteur avec intervalle de Wilson à 95 % ; limites ; valeurs de référence), recalculés sur la sélection filtrée ; en complément : carte du taux de succès par pays et tendance par année de création |
 | Analyse de profil | formulaire des variables d'entrée du modèle (`features.FEATURE_COLUMNS`), classe prédite, score, repères historiques, avertissements |
-| À propos | question étudiée, cible, variables, limites |
+| À propos | question étudiée, cible, variables, limites, tableau des modèles comparés (modèle final marqué ★, lu dans `reports/models_comparison.json`), rôles de l'équipe |
 
 ## 3. Organisation du code
 
