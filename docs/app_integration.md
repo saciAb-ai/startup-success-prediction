@@ -51,7 +51,19 @@ référence (vérifié par `tests/test_app_inference.py`). Si un filtre rend un 
 impossible (une seule classe, moins de deux secteurs après regroupement, groupe
 de moins de deux valeurs), l'onglet affiche un message au lieu d'un résultat.
 
-## 4. Contrat du modèle final (à valider par SA et l'équipe modèles)
+## 4. Contrat du modèle final
+
+**Modèle final retenu : XGBoost** (décision et justification :
+[`final_model_decision.md`](final_model_decision.md)). Le fichier
+`models/final_pipeline.joblib` est versionné ; ses métadonnées portent
+`export_status = final_team_model`. La page « Analyse de profil » l'indique
+(« Modèle final retenu par l'équipe ») ; un fichier candidat
+(`candidate_not_validated`) est signalé par un avertissement.
+
+Produire le fichier : `python src/export_final_model.py --model xgboost --final`
+(entraînement sur `X_train` seulement, hyperparamètres relus dans
+`reports/cs23_ensemble_results.json`, contrat vérifié au rechargement).
+
 
 - Fichier : `models/final_pipeline.joblib` (autre emplacement : `STARTUP_MODEL_PATH`).
 - Contenu : le `Pipeline` scikit-learn **entraîné** (prétraitement + modèle), appris sur `X_train` uniquement.
@@ -59,7 +71,7 @@ de moins de deux valeurs), l'onglet affiche un message au lieu d'un résultat.
 - Classes : `0` = fermeture, `1` = IPO ou acquisition.
 - Métadonnées facultatives : `models/final_pipeline.json`.
 
-Exemple d'enregistrement, côté équipe modèles, une fois le modèle retenu :
+Exemple d'enregistrement manuel (le script d'export fait l'équivalent) :
 
     import json
     from pathlib import Path
@@ -93,7 +105,9 @@ Points d'attention :
 
 - même version de scikit-learn à l'entraînement et dans l'application ;
 - le pipeline utilise `src/preprocessing.py` : ce fichier doit être présent ;
-- committer ou non le fichier `.joblib` : décision d'équipe (taille, reproductibilité) ;
+- le modèle final utilise `xgboost` (déjà dans `requirements.txt`) ; avec d'autres
+  versions de scikit-learn ou de XGBoost, régénérer le fichier avec la commande ci-dessus ;
+- le `.joblib` final (≈ 290 Ko) est versionné pour que l'application fonctionne dès le clonage ;
 - sécurité : ne charger que le fichier produit par l'équipe (un fichier joblib peut exécuter du code).
 
 ## 5. Tests

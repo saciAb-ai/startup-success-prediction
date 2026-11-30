@@ -7,8 +7,9 @@
 | Projet | Startup Success Prediction |
 | Dataset | Crunchbase / Kaggle, fichier canonique `data/raw/startup_data.csv` |
 | Tache | Classification binaire supervisee |
-| Contribution EDA et statistique | CS30 (compte GitHub `nabilhhh`) |
-| Date | 10 novembre 2026 |
+| Equipe (codes etudiants) | SA (coordination), TAS (donnees), CS23 (modeles classiques et ensemblistes), BL (modeles avances), ZM / CS30 (EDA, statistiques, rapport), RSD17 (application) |
+| Modele final | XGBoost (F1 macro CV 0,7023 ; F1 macro test 0,6993 ; ROC-AUC test 0,7790) |
+| Date | 30 novembre 2026 (premiere version le 10 novembre 2026) |
 | Depot | `github.com/saciAb-ai/startup-success-prediction` |
 
 ## 1. Problematique et objectif
@@ -181,24 +182,28 @@ Tout traitement qui apprend des parametres est place dans un `Pipeline` scikit-l
 
 ### 4.3 Modeles et evaluation
 
-Les six modeles imposes par la methodologie sont entraines : Zero-R (`DummyClassifier`), KNN, arbre de decision, Naive Bayes gaussien, Random Forest et SVM. Zero-R sert de plancher de reference : il predit toujours la classe majoritaire et n'a pas d'hyperparametre. Les autres modeles sont regles par recherche sur grille. Les metriques communes sont l'accuracy, l'accuracy equilibree, la precision, le rappel et le F1 macro, les metriques par classe, la matrice de confusion et le ROC-AUC.
+Les six modeles imposes par la methodologie sont entraines : Zero-R (`DummyClassifier`), KNN, arbre de decision, Naive Bayes gaussien, Random Forest et SVM. Deux modeles ensemblistes complementaires, XGBoost (boosting de gradient) et AdaBoost (boosting d'arbres), sont evalues avec exactement le meme protocole. Zero-R sert de plancher de reference : il predit toujours la classe majoritaire et n'a pas d'hyperparametre. Les autres modeles sont regles par recherche sur grille (`GridSearchCV`, 5 folds stratifies, critere `f1_macro`).
+
+Pour que la comparaison soit stricte, les huit modeles ont ete rejoues le 30 novembre 2026 dans le meme environnement (Python 3.14, scikit-learn 1.9.1, XGBoost 3.4.1). Random Forest, SVM, arbre de decision, Naive Bayes et AdaBoost retrouvent exactement leurs scores precedents ; KNN (meilleur `k` = 51 au lieu de 201) et XGBoost changent tres legerement, dans la marge de variabilite entre folds. Le script `src/compare_models.py` verifie que toutes les sources partagent le meme CSV, les memes variables, le meme decoupage, le meme critere et les memes versions. Les metriques communes sont l'accuracy, l'accuracy equilibree, la precision, le rappel et le F1 macro, les metriques par classe, la matrice de confusion et le ROC-AUC.
 
 ## 5. Resultats experimentaux
 
-Les resultats ci-dessous sont ceux des rapports valides du depot. Ils n'ont pas ete recalcules ni arrondis differemment pour ce rapport.
+Les resultats ci-dessous sont ceux de `reports/models_comparison.md`, produits dans un environnement unique. Le classement suit le critere fixe a l'avance : le F1 macro de validation croisee.
 
 ### 5.1 Comparaison globale sur le jeu de test
 
 | Modele | F1 macro (CV) | F1 macro (test) | Accuracy equilibree (test) | Accuracy (test) | ROC-AUC (test) |
 |---|---:|---:|---:|---:|---:|
 | Zero-R | - | 0,3468 | 0,5000 | 0,5308 | 0,5000 |
-| KNN | 0,6847 | 0,6806 | 0,6824 | 0,6908 | 0,7517 |
-| Arbre de decision | 0,6856 | 0,6872 | 0,6868 | 0,6908 | 0,7548 |
+| KNN | 0,6844 | 0,6720 | 0,6736 | 0,6816 | 0,7492 |
+| Arbre de decision | 0,6861 | 0,6872 | 0,6868 | 0,6908 | 0,7548 |
 | Naive Bayes | 0,6496 | 0,6372 | 0,6376 | 0,6379 | 0,6756 |
 | Random Forest | 0,6984 | 0,6984 | 0,6979 | 0,7011 | 0,7764 |
 | SVM | 0,6997 | 0,7012 | 0,7007 | 0,7049 | 0,7632 |
+| AdaBoost | 0,6937 | 0,6798 | 0,6823 | 0,6915 | 0,7704 |
+| **XGBoost** | **0,7023** | 0,6993 | 0,6991 | 0,7045 | **0,7790** |
 
-Les deux modeles avances arrivent en tete. Le Random Forest obtient un F1 macro de 0,6984 et un ROC-AUC de 0,7764 ; le SVM obtient un F1 macro de 0,7012 et un ROC-AUC de 0,7632. L'ecart de F1 entre les deux (0,0028) reste du meme ordre de grandeur que la variabilite observee entre graines de validation croisee (ecart-type de 0,0010 a 0,0021, etendue jusqu'a 0,0050) : il ne permet pas de declarer un modele significativement meilleur que l'autre. Zero-R confirme que la tache n'est pas triviale (F1 macro 0,3468), mais les scores restent moderes : environ 0,70 de F1 macro, soit une discrimination imparfaite.
+XGBoost, le SVM et le Random Forest forment le groupe de tete. XGBoost a le meilleur F1 macro en validation croisee (0,7023) et le meilleur ROC-AUC sur le test (0,7790) ; le SVM a le meilleur F1 macro sur le test (0,7012). Les ecarts de F1 entre ces trois modeles (moins de 0,004) restent du meme ordre de grandeur que la variabilite entre folds (ecart-type 0,0133 pour XGBoost) et entre graines de validation croisee (0,0010 a 0,0021) : aucun n'est significativement meilleur que les autres. Zero-R confirme que la tache n'est pas triviale (F1 macro 0,3468), mais les scores restent moderes : environ 0,70 de F1 macro, soit une discrimination imparfaite.
 
 ### 5.2 Metriques par classe
 
@@ -208,8 +213,10 @@ Les deux modeles avances arrivent en tete. Le Random Forest obtient un F1 macro 
 | Random Forest | 1 (succes) | 0,7059 | 0,7489 | 0,7268 | 1 394 |
 | SVM | 0 (fermeture) | 0,7075 | 0,6323 | 0,6678 | 1 232 |
 | SVM | 1 (succes) | 0,7030 | 0,7690 | 0,7345 | 1 394 |
+| XGBoost | 0 (fermeture) | 0,7171 | 0,6112 | 0,6599 | 1 232 |
+| XGBoost | 1 (succes) | 0,6961 | 0,7869 | 0,7387 | 1 394 |
 
-Les deux modeles reperent mieux les succes que les fermetures : le rappel de la classe 1 atteint 0,7489 pour le Random Forest et 0,7690 pour le SVM, contre 0,6469 et 0,6323 pour la classe 0. Ce desequilibre est coherent avec la matrice de confusion et alimente l'analyse des erreurs.
+Les trois modeles reperent mieux les succes que les fermetures : le rappel de la classe 1 atteint 0,7489 pour le Random Forest, 0,7690 pour le SVM et 0,7869 pour XGBoost, contre 0,6469, 0,6323 et 0,6112 pour la classe 0. Ce desequilibre est coherent avec la matrice de confusion et alimente l'analyse des erreurs.
 
 ### 5.3 Matrices de confusion
 
@@ -218,11 +225,13 @@ Lignes = classe reelle, colonnes = classe predite. TN = vraie fermeture predite 
 | Modele | TN | FP | FN | TP |
 |---|---:|---:|---:|---:|
 | Zero-R | 0 | 1 232 | 0 | 1 394 |
-| KNN | 673 | 559 | 253 | 1 141 |
+| KNN | 670 | 562 | 274 | 1 120 |
 | Arbre de decision | 766 | 466 | 346 | 1 048 |
 | Naive Bayes | 781 | 451 | 500 | 894 |
 | Random Forest | 797 | 435 | 350 | 1 044 |
 | SVM | 779 | 453 | 322 | 1 072 |
+| AdaBoost | 657 | 575 | 235 | 1 159 |
+| XGBoost | 753 | 479 | 297 | 1 097 |
 
 ### 5.4 Stabilite de la validation croisee
 
@@ -250,6 +259,21 @@ L'importance par impurete du Random Forest, agregee par variable d'origine, est 
 
 L'annee de creation et le secteur dominent. Les modalites liees a l'information manquante apparaissent aussi parmi les plus importantes (`city_Inconnu`, `country_code_Inconnu`, `region_Inconnu`). Cela signifie que l'absence d'information est elle-meme predictive dans cet echantillon, ce qui est un artefact de collecte et non une relation causale. Ces importances decrivent le modele ; elles ne prouvent pas qu'une variable cause l'issue.
 
+### 5.6 Importance des variables du modele final (permutation)
+
+L'importance interne de XGBoost est calculee par colonne one-hot, ce qui avantage mecaniquement les variables categorielles decoupees en nombreuses colonnes. Pour le modele final, l'importance est donc mesuree par permutation sur le test (10 repetitions), directement sur les six variables d'origine : on melange une variable et on mesure la baisse du ROC-AUC.
+
+| Variable | Baisse du ROC-AUC | Ecart-type |
+|---|---:|---:|
+| `founding_year` | 0,1109 | 0,0063 |
+| `primary_category` | 0,0640 | 0,0053 |
+| `country_code` | 0,0364 | 0,0036 |
+| `region` | 0,0052 | 0,0015 |
+| `city` | 0,0048 | 0,0021 |
+| `state_code` | 0,0009 | 0,0019 |
+
+Le classement rejoint celui du Random Forest : l'annee de creation et le secteur portent l'essentiel du signal. Une fois le pays connu, la ville, la region et l'Etat n'ajoutent presque rien : ces variables geographiques sont largement redondantes. Les modalites "Inconnu" portent 8,9 % du gain du modele, ce qui confirme que l'absence d'information est elle-meme predictive (artefact de collecte). L'effet de l'annee reflete en partie la duree d'observation : une startup ancienne a eu plus de temps pour etre rachetee ou introduite en bourse.
+
 ## 6. Analyse des faux positifs et faux negatifs
 
 Un faux positif (FP) est une fermeture predite comme succes : le profil est trop optimiste. Un faux negatif (FN) est un succes predit comme fermeture : le modele manque une reussite. Le tableau suivant exprime ces erreurs en part du jeu de test de 2 626 lignes.
@@ -257,13 +281,15 @@ Un faux positif (FP) est une fermeture predite comme succes : le profil est trop
 | Modele | FP | FP (%) | FN | FN (%) |
 |---|---:|---:|---:|---:|
 | Zero-R | 1 232 | 46,9 % | 0 | 0,0 % |
-| KNN | 559 | 21,3 % | 253 | 9,6 % |
+| KNN | 562 | 21,4 % | 274 | 10,4 % |
 | Arbre de decision | 466 | 17,7 % | 346 | 13,2 % |
 | Naive Bayes | 451 | 17,2 % | 500 | 19,0 % |
 | Random Forest | 435 | 16,6 % | 350 | 13,3 % |
 | SVM | 453 | 17,3 % | 322 | 12,3 % |
+| AdaBoost | 575 | 21,9 % | 235 | 8,9 % |
+| XGBoost | 479 | 18,2 % | 297 | 11,3 % |
 
-Le Random Forest et le SVM produisent plus de faux positifs que de faux negatifs. Ils ont donc tendance a classer les profils ambigus du cote du succes, ce qui explique leur meilleur rappel sur la classe 1 et leur rappel plus faible sur la classe 0. Le KNN accentue ce biais (21,3 % de FP contre 9,6 % de FN). Naive Bayes est le seul modele dont les faux negatifs (19,0 %) depassent les faux positifs (17,2 %), ce qui degrade fortement son rappel sur la classe 1.
+Le Random Forest, le SVM et XGBoost produisent plus de faux positifs que de faux negatifs. Ils ont donc tendance a classer les profils ambigus du cote du succes, ce qui explique leur meilleur rappel sur la classe 1 et leur rappel plus faible sur la classe 0. Le KNN et AdaBoost accentuent ce biais (21,4 % et 21,9 % de FP contre 10,4 % et 8,9 % de FN). Naive Bayes est le seul modele dont les faux negatifs (19,0 %) depassent les faux positifs (17,2 %), ce qui degrade fortement son rappel sur la classe 1.
 
 Sans matrice de couts metier, il n'est pas possible d'affirmer qu'un type d'erreur est plus grave qu'un autre. Un investisseur qui veut eviter les profils trop optimistes preferera un modele avec peu de FP ; un incubateur qui ne veut manquer aucun succes acceptera davantage de FP. Le choix final depend donc de l'usage. L'audit disponible ne permet pas non plus d'attribuer chaque erreur a une variable precise : les matrices de confusion donnent le volume des erreurs, pas leur explication individuelle.
 
@@ -271,13 +297,40 @@ Sans matrice de couts metier, il n'est pas possible d'affirmer qu'un type d'erre
 
 Le principal risque vient de la cardinalite des variables categoriques. Avec 1 671 villes, 503 secteurs et 83 pays, un encodage one-hot complet produirait plusieurs milliers de colonnes, dont beaucoup ne contiennent que quelques observations. Un modele d'arbre pourrait memoriser ces modalites rares et obtenir un tres bon score sur le train sans generaliser. L'encodage one-hot aggrave aussi la dispersion : chaque ligne devient tres creuse, et les importances de variables deviennent instables.
 
-Plusieurs choix limitent ce risque. Le regroupement `min_frequency=20` ramene l'encodage a environ 300 colonnes analysees dans le rapport d'importance, au lieu de plusieurs milliers. `handle_unknown="ignore"` evite qu'une modalite jamais vue fasse echouer la prediction. L'imputation et l'encodage sont ajustes dans chaque fold, jamais sur le test. Les modeles sont regularises ou volontairement simples : Random Forest avec 200 arbres et `min_samples_leaf=2` ; SVM a noyau RBF avec `C=1.0` et `gamma="scale"` ; arbre de decision limite a `max_depth=20` avec `min_samples_leaf=10` ; KNN avec 201 voisins, ce qui lisse fortement les predictions. Les configurations Random Forest, SVM et arbre utilisent aussi `class_weight="balanced"`.
+Plusieurs choix limitent ce risque. Le regroupement `min_frequency=20` ramene l'encodage a environ 300 colonnes analysees dans le rapport d'importance, au lieu de plusieurs milliers. `handle_unknown="ignore"` evite qu'une modalite jamais vue fasse echouer la prediction. L'imputation et l'encodage sont ajustes dans chaque fold, jamais sur le test. Les modeles sont regularises ou volontairement simples : Random Forest avec 200 arbres et `min_samples_leaf=2` ; SVM a noyau RBF avec `C=1.0` et `gamma="scale"` ; arbre de decision limite a `max_depth=20` avec `min_samples_leaf=10` ; KNN avec 201 voisins, ce qui lisse fortement les predictions. Les configurations Random Forest, SVM et arbre utilisent aussi `class_weight="balanced"`. XGBoost est regularise par des arbres peu profonds (`max_depth=6`), un taux d'apprentissage faible (`learning_rate=0.05`) et un sous-echantillonnage des lignes (`subsample=0.8`) ; son F1 macro passe de 0,750 sur le train a 0,702 en validation croisee et 0,699 sur le test, soit un leger sur-ajustement sans ecart entre validation croisee et test.
 
 La comparaison train / validation croisee / test ne montre pas d'ecart important : pour le Random Forest, le F1 macro est de 0,6984 en validation croisee et de 0,6984 sur le test ; pour le SVM, il passe de 0,6997 a 0,7012. Un surapprentissage severe produirait au contraire un score de validation croisee nettement superieur au score de test. Ici, le probleme semble plutot etre un plafond de performance du a la faible quantite d'information predictible dans les six variables. La stabilite entre graines de folds (ecart-type inferieur a 0,003) conforte ce diagnostic.
 
 Deux precautions restent necessaires. D'abord, l'importance par impurete favorise les variables a forte cardinalite ; elle ne doit pas etre lue comme une preuve de causalite. Ensuite, le test n'a ete utilise qu'une fois : un seul decoupage ne permet pas de conclure a une stabilite parfaite sur d'autres echantillons. La validation croisee repetee sur le train est la seule mesure de robustesse disponible, et elle ne remplace pas un intervalle de confiance.
 
-## 8. Limites et conclusion
+## 8. Choix du modele final
+
+Le critere de choix est fixe par le protocole avant les resultats : le F1 macro moyen en validation croisee, calcule sur le train. Le jeu de test ne sert qu'a confirmer, une fois, la generalisation du modele retenu.
+
+| Rang | Modele | F1 macro (CV) |
+|---:|---|---:|
+| 1 | **XGBoost** | **0,7023** |
+| 2 | SVM | 0,6997 |
+| 3 | Random Forest | 0,6984 |
+| 4 | AdaBoost | 0,6937 |
+| 5 | Arbre de decision | 0,6861 |
+| 6 | KNN | 0,6844 |
+| 7 | Naive Bayes | 0,6496 |
+
+Le modele final est donc **XGBoost** (`n_estimators=400`, `max_depth=6`, `learning_rate=0.05`, `subsample=0.8`, `colsample_bytree=1.0`). Trois arguments confirment ce choix : il a aussi le meilleur ROC-AUC sur le test (0,7790) ; il fournit une vraie probabilite, affichable sous forme de jauge dans l'application, contrairement au SVM du projet qui ne donne qu'un score de decision ; et son fichier est leger (environ 290 Ko). Le SVM a un F1 macro de test legerement superieur (0,7012 contre 0,6993), mais le choisir pour cette raison reviendrait a selectionner le modele sur le test, ce que le protocole interdit. L'ecart entre les trois premiers reste inferieur a l'ecart-type entre folds : la decision applique une regle fixee a l'avance, elle ne pretend pas que XGBoost soit nettement superieur.
+
+Le pipeline final (pretraitement + XGBoost), entraine sur les 10 503 lignes du train, est exporte dans `models/final_pipeline.joblib` par `python src/export_final_model.py --model xgboost --final`. Le notebook `notebooks/03_modeling_evaluation.ipynb` le reentraine et retrouve exactement les metriques du tableau (ecart inferieur a 10^-6). La justification complete est dans `docs/final_model_decision.md`.
+
+## 9. Application Streamlit
+
+L'application locale (`streamlit run src/app.py`) comporte deux pages.
+
+- **Dashboard EDA**, avec filtres interactifs (pays, secteur, annees, issue) et sept onglets : vue d'ensemble (statistiques descriptives), valeurs manquantes, distributions et densites, frequences categorielles, correlations, geographie et tendances, tests statistiques. Les startups filtrees peuvent etre consultees et telechargees. L'onglet de tests recalcule sur la selection courante le chi-deux secteur / issue (avec V de Cramer, residus et analyse de sensibilite), les tests de Mann-Whitney et la correction de Holm, et rappelle les valeurs de reference de la section 3.
+- **Analyse de profil** : un formulaire saisit les six variables du protocole ; le modele final renvoie la classe predite, un score sous forme de jauge, le taux de succes moyen des donnees et celui de startups comparables (meme pays, meme secteur). Des avertissements signalent les profils hors du domaine observe (annee posterieure aux donnees, valeur jamais vue a l'entrainement). L'application rappelle que le score n'est pas une probabilite reelle de reussite future.
+
+L'application est couverte par des tests automatiques (Streamlit `AppTest`) qui executent chaque page avec et sans modele final.
+
+## 10. Limites et conclusion
 
 Les limites principales sont les suivantes :
 
@@ -288,22 +341,28 @@ Les limites principales sont les suivantes :
 - Les associations statistiques ne sont pas des relations causales.
 - Les scores ne sont pas des probabilites de succes futur ; ce sont des mesures de discrimination sur un echantillon donne.
 
-Malgré ces limites, les resultats sont coherents et reproductibles. Le Random Forest et le SVM se detachent avec un F1 macro d'environ 0,70 et un ROC-AUC de 0,76 a 0,78, nettement au-dessus du plancher Zero-R (0,3468). Les modeles classiques (KNN, arbre, Naive Bayes) restent entre 0,64 et 0,69 de F1 macro. Le systeme constitue donc une aide exploratoire a la comparaison de profils, pas un outil de decision automatique.
+Malgré ces limites, les resultats sont coherents et reproductibles. XGBoost, le SVM et le Random Forest se detachent avec un F1 macro d'environ 0,70 et un ROC-AUC de 0,76 a 0,78, nettement au-dessus du plancher Zero-R (0,3468). Les modeles classiques (KNN, arbre, Naive Bayes) restent entre 0,64 et 0,69 de F1 macro. XGBoost, premier selon le critere fixe a l'avance, est le modele final integre a l'application. Le systeme constitue une aide exploratoire a la comparaison de profils, pas un outil de decision automatique.
 
-## 9. Reproductibilite et contribution
+## 11. Reproductibilite et contribution
 
-Le notebook `notebooks/01_eda.ipynb` contient l'analyse exploratoire complete, les figures et les tests statistiques. Le document `docs/handoff_eda.md` decrit la transmission du dashboard. Les tests ajoutes par CS30 couvrent la construction de la cible, la construction des caracteristiques, le decoupage stratifie 80/20 avec `random_state=42`, la reproductibilite, l'absence de fuite et les metriques d'evaluation. La suite complete compte 144 tests, tous passes dans l'environnement du projet.
+Les notebooks rejouent chaque etape sur le fichier canonique : `notebooks/01_eda.ipynb` (analyse exploratoire, figures et tests statistiques, ZM / CS30), `notebooks/02_preprocessing_encoding.ipynb` (audit, variables et pretraitement, TAS) et `notebooks/03_modeling_evaluation.ipynb` (comparaison des huit modeles, verification du modele final, erreurs, seuil, importance par permutation, RSD17). Le document `docs/handoff_eda.md` decrit la transmission du dashboard.
+
+Les tests automatiques couvrent la construction de la cible et des caracteristiques, le decoupage stratifie 80/20 avec `random_state=42`, l'absence de fuite, les metriques d'evaluation, l'entrainement des huit modeles (sur donnees synthetiques), la comparaison, l'export du modele final et l'application Streamlit. La suite complete compte 206 tests, tous passes (30 novembre 2026).
 
 Commandes de verification :
 
 ```
 python -m pytest -q
 python src/data_loader.py data/raw/startup_data.csv
-python src/train_advanced.py --run
-python src/train_classical.py --run
+python src/train_advanced.py --run --output reports/advanced_models_results.json
+python src/train_classical.py
+python src/train_ensemble.py
+python src/compare_models.py
+python src/export_final_model.py --model xgboost --final
+streamlit run src/app.py
 ```
 
-Les resultats de modelisation de ce rapport proviennent des rapports valides du depot : `reports/advanced_models_results.md`, `reports/cs23_classical_report.md`, `reports/robustness.md` et `reports/feature_importance.md`. La contribution CS30 porte sur l'EDA, l'inference statistique, la qualite du protocole (tests) et la synthese de ce rapport ; les scores de modelisation sont ceux produits par les membres de l'equipe en charge des modeles.
+Contributions (codes etudiants) : SA a defini le protocole, la cible, le decoupage et l'evaluation ; TAS a construit le chargement des donnees, les variables et le pretraitement ; CS23 a entraine Zero-R, KNN, l'arbre de decision, Naive Bayes, XGBoost et AdaBoost ; BL a entraine le Random Forest et le SVM, et ecrit la comparaison et l'export ; ZM / CS30 a realise l'EDA, l'inference statistique, les tests de protocole et ce rapport ; RSD17 a realise l'application Streamlit, la comparaison homogene des huit modeles et l'integration du modele final.
 
 ## Annexe : provenance des chiffres
 
@@ -312,8 +371,11 @@ Les resultats de modelisation de ce rapport proviennent des rapports valides du 
 | Dimensions, statuts, cible, manquants, dates | `notebooks/01_eda.ipynb`, sections 1 a 9 |
 | Statistiques descriptives, cardinalite, correlations | `notebooks/01_eda.ipynb`, sections 10 a 16 |
 | Chi-deux, sensibilite, Mann-Whitney, Holm | `notebooks/01_eda.ipynb`, section 17 |
-| Resultats Random Forest et SVM, metriques par classe, matrices | `reports/advanced_models_results.md` |
+| Comparaison des huit modeles, classement, matrices | `reports/models_comparison.md` |
+| Resultats Random Forest et SVM, metriques par classe | `reports/advanced_models_results.md` |
 | Resultats Zero-R, KNN, arbre, Naive Bayes | `reports/cs23_classical_report.md` |
+| Resultats XGBoost et AdaBoost | `reports/cs23_ensemble_report.md` |
+| Modele final, importance par permutation | `notebooks/03_modeling_evaluation.ipynb`, `docs/final_model_decision.md` |
 | Stabilite entre graines de folds | `reports/robustness.md` |
 | Importance des variables | `reports/feature_importance.md` |
 | Protocole et exigences | `docs/methodology.md` |

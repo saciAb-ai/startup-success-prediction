@@ -1,16 +1,17 @@
-# Export d'un pipeline candidat (non validé) pour l'application
+# Export du pipeline final (ou d'un candidat) pour l'application
 
 > Rédigé par `bl` (GitHub `bl7j`).
 > Le contrat d'intégration est défini dans `docs/app_integration.md` et vérifié
 > par `src/models.py`.
 
-> ⚠️ **Statut : candidat non validé.**
-> Ce script ne désigne **pas** le modèle final de l'équipe et ne doit pas être
-> présenté comme tel. Le modèle final unique sera choisi après validation par SA
-> du tableau comparatif global des **6 modèles** (Zero-R, KNN, Decision Tree,
-> Gaussian Naive Bayes, Random Forest, SVM), avec le même CSV, le même split et
-> le même critère CV `f1_macro`. Tant que ce tableau n'est pas validé, le
-> fichier produit reste un **essai technique local**.
+> ✅ **Mise à jour du 2026-11-30 : le modèle final est XGBoost.**
+> Le tableau comparatif des 8 modèles (6 imposés + XGBoost et AdaBoost), rejoué
+> dans un environnement unique, classe XGBoost premier selon le critère F1 macro
+> en validation croisée. Décision et justification :
+> [`final_model_decision.md`](final_model_decision.md). Le script gère désormais
+> `random_forest`, `svm`, `xgboost` et `adaboost` ; l'option `--final` marque le
+> fichier `export_status = final_team_model`. Sans `--final`, le fichier reste un
+> candidat (`candidate_not_validated`), comme décrit ci-dessous.
 
 ---
 
@@ -149,20 +150,17 @@ C'est une **décision d'équipe**, pas une décision technique :
 Dans les deux cas, le fichier doit être produit avec la **même version de
 scikit-learn** que l'application.
 
-**Décision actuelle : aucun `models/final_pipeline.joblib` ni `.json` n'est
-versionné.** Le dépôt ne contient aucun binaire de modèle. Ce point reste en
-attente de la décision d'équipe, et ne sera pas modifié sans accord explicite
-de SA.
+**Décision (2026-11-30, accord de SA) : le pipeline final XGBoost
+(`models/final_pipeline.joblib`, ≈ 290 Ko) et ses métadonnées sont versionnés**,
+pour que l'application fonctionne dès le clonage. Commande de régénération :
+`python src/export_final_model.py --model xgboost --final`.
 
 ---
 
 ## 7. Périmètre
 
-Le script gère les deux modèles de `bl` : `random_forest` et `svm`. Si l'équipe
-retient un modèle classique (Zero-R, KNN, Decision Tree, Naïve Bayes), il faudra
-soit ajouter son constructeur, soit étendre le script après la décision
-d'équipe.
-
-Tant que Gaussian Naive Bayes n'est pas implémenté et que le tableau comparatif
-global des 6 modèles n'est pas validé par SA, ce script n'est **pas** utilisé
-pour désigner le modèle final. Il reste un outil d'essai local.
+Le script gère `random_forest` et `svm` (hyperparamètres lus dans
+`reports/advanced_models_results.json`) ainsi que `xgboost` et `adaboost`
+(hyperparamètres lus dans `reports/cs23_ensemble_results.json`, ajout du
+2026-11-30). Les modèles classiques (Zero-R, KNN, Decision Tree, Naïve Bayes)
+ne sont pas exportables : aucun n'est retenu.

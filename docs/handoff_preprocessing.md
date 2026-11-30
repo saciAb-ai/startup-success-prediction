@@ -1,7 +1,7 @@
 # Passation - donnees et pretraitement
 
 **De :** `tas` (donnees / nettoyage et pretraitement)
-**Pour :** `sido` (modeles classiques), `bl` (modeles avances), `wlid` (application Streamlit)
+**Pour :** `CS23` (modeles classiques), `bl` (modeles avances), `RSD17` (application Streamlit)
 **Etat :** `src/data_loader.py`, `src/features.py`, `src/preprocessing.py` sont dans `main`.
 
 Ce document repond a une seule question : comment brancher votre code sur les
@@ -77,7 +77,7 @@ change, le pretraitement suit sans modification. Ne codez pas ces listes en dur.
 
 ## 3. Utilisation selon votre role
 
-### sido et bl : modeles
+### CS23 et bl : modeles
 
 ```python
 from preprocessing import build_pipeline, feature_names_out
@@ -95,7 +95,7 @@ noms = feature_names_out(pipeline.named_steps["preprocessor"])
 `GaussianNB`, `SVC`. Il est compatible `GridSearchCV` : le pretraitement est
 re-appris a chaque fold, donc pas de fuite pendant la recherche d'hyperparametres.
 
-### wlid : application
+### RSD17 : application
 
 Le contrat de l'application est decrit dans `docs/app_integration.md` :
 **`models/final_pipeline.joblib`** (ou `STARTUP_MODEL_PATH`), avec
