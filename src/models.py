@@ -3,8 +3,8 @@
 Projet : Prédiction du succès ou de l'échec des startups à partir de leurs
 caractéristiques initiales.
 
-Contrat d'intégration (à valider par SA et par l'équipe modèles)
-----------------------------------------------------------------
+Contrat d'intégration (modèle final : XGBoost, voir docs/final_model_decision.md)
+--------------------------------------------------------------------------------
 - Fichier : ``models/final_pipeline.joblib``, ou le chemin donné par la
   variable d'environnement ``STARTUP_MODEL_PATH``.
 - Contenu : le ``Pipeline`` scikit-learn final DÉJÀ ENTRAÎNÉ (prétraitement +
