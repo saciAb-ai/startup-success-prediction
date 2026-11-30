@@ -30,7 +30,7 @@
 \captionsetup{font=small,labelfont=bf}
 \newcommand{\tablesrc}[1]{\adjustbox{max width=\linewidth}{\input{tables/#1.tex}}}
 \emergencystretch=2em
-\newcommand{\NbTests}{256}
+\newcommand{\NbTests}{263}
 
 \title{\textbf{Prédiction de l'issue des startups\\à partir de leurs caractéristiques initiales}\\[6pt]
 \large Mini-projet de Data Mining --- classification supervisée}
@@ -52,7 +52,8 @@ critère F1 macro). Le modèle final est un \textbf{méta-modèle Stacking} (Ran
 logistique ElasticNet) : F1 macro 0,7071 en validation croisée, 0,7003 sur le test, ROC-AUC 0,7805. Une analyse de
 survie de Kaplan-Meier montre que les startups ayant levé davantage de fonds ferment moins souvent (log-rank
 $p\approx10^{-126}$). Le plafond d'environ 0,70 de F1 macro reflète le peu d'information contenue dans six variables
-connues à la création ; l'ensemble est intégré dans une application Streamlit locale.
+connues à la création : les cinq meilleurs modèles sont statistiquement équivalents (t-test corrigé de Nadeau-Bengio,
+McNemar, intervalles de confiance par bootstrap). L'ensemble est intégré dans une application Streamlit locale.
 \end{abstract}
 
 \tableofcontents
@@ -490,6 +491,30 @@ modèles avec trois autres graines (0, 1, 2), sur le train seulement (tableau~\r
 \noindent Le Stacking reste premier quel que soit le découpage (0,7033 en moyenne, écart-type 0,0008), devant XGBoost
 (0,6998), le Random Forest (0,6980) et le SVM (0,6977) : le choix ne dépend pas du hasard du découpage.
 
+\subsection{Les écarts sont-ils significatifs ?}
+Un classement ne dit pas si l'écart dépasse le bruit statistique. Pour les cinq meilleurs modèles, nous avons
+recalculé la validation croisée sur les \emph{mêmes} cinq plis et comparé chacun au Stacking
+(\texttt{src/compare\_significance.py}) :
+\begin{itemize}
+\item \textbf{t-test corrigé de Nadeau et Bengio} sur les écarts de F1 par pli. Le t-test ordinaire est trop optimiste
+en validation croisée, car les jeux d'entraînement des plis se recouvrent ; la correction multiplie la variance par
+$1/k + n_{\text{test}}/n_{\text{train}}$ ;
+\item \textbf{test exact de McNemar} sur le jeu de test : les deux modèles se trompent-ils sur les mêmes startups ? ;
+\item \textbf{intervalles de confiance par bootstrap} (2\,000 rééchantillonnages du test) du F1 macro et du ROC-AUC.
+\end{itemize}
+
+\begin{table}[H]\centering\small
+\tablesrc{significativite}
+\caption{Comparaison au modèle final : écart de F1 en validation croisée (mêmes plis), tests de significativité et
+intervalles de confiance à 95~\% sur le test.}\label{tab:significativite}
+\end{table}
+
+\noindent \textbf{Aucun écart n'est significatif au seuil de 5~\%} : les p-values du t-test corrigé vont de 0,08 à
+0,36, celles de McNemar de 0,06 à 1, et les intervalles de confiance du F1 et du ROC-AUC se chevauchent largement.
+Les cinq meilleurs modèles sont donc statistiquement équivalents sur ces données : le Stacking est retenu parce que la
+règle de décision était fixée à l'avance, et ses intervalles montrent la précision réelle de ses scores
+(F1 macro entre 0,68 et 0,72 avec 95~\% de confiance).
+
 %=====================================================================
 \section{Modèle final : le Stacking}\label{sec:final}
 %=====================================================================
@@ -530,6 +555,19 @@ figure~\ref{fig:seuil} montre, à titre d'analyse, que le F1 macro varie peu aut
 \caption{F1 macro sur le test selon le seuil (analyse seulement ; l'application garde 0,5).}\label{fig:seuil}
 \end{figure}
 
+\subsection{Calibration}
+L'application affiche le score comme un pourcentage : il faut vérifier que ce score se lit comme une fréquence. La
+courbe de fiabilité (figure~\ref{fig:calibration}) compare, par déciles de score, le score moyen prédit à la part
+réelle de succès. Le Stacking est bien calibré (score de Brier 0,189, comparable à LightGBM et meilleur que
+la régression logistique ElasticNet) : dans chaque décile, la part réelle de succès s'écarte d'au plus 6 points du
+score moyen prédit (par exemple 74,5~\% prédit pour 71,5~\% observé). Le score affiché peut donc se lire comme une
+fréquence historique approximative, pas comme une probabilité de succès futur.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.48\linewidth]{calibration}
+\caption{Courbes de fiabilité sur le test (déciles de score) et score de Brier.}\label{fig:calibration}
+\end{figure}
+
 \subsection{Sur-apprentissage}
 Le F1 macro vaut 0,740 sur le train, 0,707 en validation croisée et 0,700 sur le test : léger sur-ajustement, sans
 écart entre validation croisée et test. Plusieurs choix le limitent : regroupement des modalités rares
@@ -537,6 +575,15 @@ Le F1 macro vaut 0,740 sur le train, 0,707 en validation croisée et 0,700 sur l
 LightGBM avec un taux d'apprentissage faible, pénalité ElasticNet forte ($C = 0{,}1$), et méta-modèle linéaire à trois
 coefficients. Le plafond autour de 0,70 vient plutôt du peu d'information contenu dans six variables connues à la
 création.
+
+La courbe d'apprentissage (figure~\ref{fig:apprentissage}) le confirme : le score de validation monte de 0,690 avec
+20~\% du train à 0,707 avec tout le train, puis tend à plafonner, et l'écart entre entraînement et validation se
+réduit. Davantage de startups améliorerait légèrement le modèle ; un gain important demanderait d'autres variables.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.58\linewidth]{courbe_apprentissage}
+\caption{Courbe d'apprentissage du Stacking (F1 macro, validation croisée à 5 plis, $\pm$ écart-type).}\label{fig:apprentissage}
+\end{figure}
 
 \subsection{Importance des variables}
 L'importance est mesurée par \textbf{permutation} sur le test : on mélange une variable et on mesure la baisse du
@@ -579,6 +626,17 @@ prédiction par le modèle final, export des prédictions en CSV, évaluation si
 \caption{Les quatre volets de l'application.}
 \end{table}
 
+\begin{figure}[H]\centering
+\includegraphics[width=0.49\linewidth]{../captures/eda_qualite.png}\hfill
+\includegraphics[width=0.49\linewidth]{../captures/eda_tests.png}\\[4pt]
+\includegraphics[width=0.49\linewidth]{../captures/eda_survie.png}\hfill
+\includegraphics[width=0.49\linewidth]{../captures/profil.png}\\[4pt]
+\includegraphics[width=0.49\linewidth]{../captures/modeles_benchmark.png}\hfill
+\includegraphics[width=0.49\linewidth]{../captures/modeles_lot.png}
+\caption{Captures de l'application : contrôle qualité, tests complémentaires, survie, analyse de profil, benchmark des
+modèles et prédiction par lot d'un CSV de 300 startups.}\label{fig:captures}
+\end{figure}
+
 \noindent La page « À propos » rappelle la question, la cible, les limites, le tableau des modèles et les rôles de
 l'équipe. Chaque page affiche un avertissement : le score n'est pas une probabilité réelle de réussite future.
 
@@ -599,6 +657,7 @@ python src/train_advanced.py --run --output reports/advanced_models_results.json
 python src/train_ensemble.py
 python src/train_stacking.py
 python src/compare_models.py
+python src/compare_significance.py
 python src/export_final_model.py --model stacking --final
 streamlit run src/app.py
 \end{verbatim}

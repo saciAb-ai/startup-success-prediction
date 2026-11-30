@@ -17,7 +17,7 @@ Les choix de préparation, le découpage des données et le critère d’évalua
 
 ## Installation
 
-Testé avec **Python 3.11** (scikit-learn 1.9.1, pandas 3.1.1, numpy 2.4.6, XGBoost 3.2.0, LightGBM 4.7.0) et **Python 3.14** (pandas 3.1.0, numpy 2.5.4, XGBoost 3.4.1) : 256 tests réussis, modèle final rechargé avec des métriques identiques.
+Testé avec **Python 3.11** (scikit-learn 1.9.1, pandas 3.1.1, numpy 2.4.6, XGBoost 3.2.0, LightGBM 4.7.0) et **Python 3.14** (pandas 3.1.0, numpy 2.5.4, XGBoost 3.4.1) : 263 tests réussis, modèle final rechargé avec des métriques identiques.
 
 ```bash
 pip install -r requirements.txt
@@ -70,7 +70,7 @@ Onze modèles ont été entraînés avec le même protocole (mêmes données, m�
 | Naive Bayes gaussien | 0,6496 | 0,6372 | 0,6756 |
 | Zero-R (plancher) | — | 0,3468 | 0,5000 |
 
-Le Stacking reste premier avec trois autres découpages des folds (0,7033 ± 0,0008) et a le meilleur ROC-AUC ; les écarts entre les meilleurs modèles restent de l'ordre de l'écart-type entre folds. Justification complète : [`docs/final_model_decision.md`](docs/final_model_decision.md) ; analyse détaillée : [`notebooks/03_modeling_evaluation.ipynb`](notebooks/03_modeling_evaluation.ipynb) et rapport [`docs/Rapport_Projet.pdf`](docs/Rapport_Projet.pdf).
+Le Stacking reste premier avec trois autres découpages des folds (0,7033 ± 0,0008) et a le meilleur ROC-AUC. Les tests de significativité (t-test corrigé de Nadeau-Bengio, McNemar, intervalles de confiance par bootstrap : [`reports/significance.md`](reports/significance.md)) montrent qu'**aucun écart avec les quatre suivants n'est significatif** : la décision applique la règle fixée à l'avance. Le modèle est bien calibré (Brier 0,189) et la courbe d'apprentissage plafonne vers 0,70. Justification complète : [`docs/final_model_decision.md`](docs/final_model_decision.md) ; analyse détaillée : [`notebooks/03_modeling_evaluation.ipynb`](notebooks/03_modeling_evaluation.ipynb) et rapport [`docs/Rapport_Projet.pdf`](docs/Rapport_Projet.pdf).
 
 Le pipeline final est versionné dans `models/final_pipeline.joblib` (≈ 5,9 Mo, scikit-learn 1.9.1, LightGBM 4.7.0) : l'application fonctionne dès le clonage. Pour le régénérer (par exemple avec d'autres versions de bibliothèques) :
 
@@ -91,15 +91,24 @@ Le contrat d'intégration est décrit dans [`docs/app_integration.md`](docs/app_
 | Modèles et prédictions par lot | **benchmark** des 11 modèles, matrices de confusion, **import d'un CSV et export des prédictions** |
 | À propos | question, cible, limites, résultats, équipe |
 
+### Captures
+
+| Contrôle qualité | Tests complémentaires | Survie (Kaplan-Meier) |
+|---|---|---|
+| ![Qualité](docs/rapport/captures/eda_qualite.png) | ![Tests](docs/rapport/captures/eda_tests.png) | ![Survie](docs/rapport/captures/eda_survie.png) |
+| **Analyse de profil** | **Benchmark des modèles** | **Prédiction par lot** |
+| ![Profil](docs/rapport/captures/profil.png) | ![Benchmark](docs/rapport/captures/modeles_benchmark.png) | ![Lot](docs/rapport/captures/modeles_lot.png) |
+
 ## Reproduire les résultats
 
 ```bash
-python -m pytest -q                                   # 256 tests
+python -m pytest -q                                   # 263 tests
 python src/train_classical.py                         # Zero-R, KNN, arbre, Naive Bayes
 python src/train_advanced.py --run --output reports/advanced_models_results.json
 python src/train_ensemble.py                          # XGBoost, AdaBoost
 python src/train_stacking.py                          # LightGBM, ElasticNet, Stacking
 python src/compare_models.py                          # tableau des 11 modèles + classement
+python src/compare_significance.py                    # significativité, IC bootstrap, calibration, courbe d'apprentissage
 python src/export_final_model.py --model stacking --final
 python docs/rapport/build.py                          # figures, tableaux et rapport PDF (pdflatex)
 ```
