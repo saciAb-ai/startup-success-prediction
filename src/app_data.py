@@ -16,6 +16,7 @@ testées dans ``tests/test_app_data.py`` sans lancer Streamlit.
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
@@ -424,3 +425,42 @@ def january_share(frame: pd.DataFrame) -> float | None:
     """Part des mois de création connus égaux à janvier."""
     months = frame["founding_month"].dropna()
     return float((months == 1).mean()) if len(months) else None
+
+
+# --------------------------------------------- résultats des modèles (À propos)
+COMPARISON_PATH = PROJECT_ROOT / "reports" / "models_comparison.json"
+TEAM_ROLES = (
+    ("SA", "Coordination, protocole, cible, découpage, évaluation"),
+    ("TAS", "Données, variables et prétraitement"),
+    ("CS23", "Zero-R, KNN, arbre de décision, Naive Bayes, XGBoost, AdaBoost"),
+    ("BL", "Random Forest, SVM, comparaison et export du modèle"),
+    ("ZM / CS30", "EDA, tests statistiques, rapport"),
+    ("RSD17", "Application Streamlit, intégration du modèle final"),
+)
+
+
+def model_results(path: str | Path = COMPARISON_PATH) -> tuple[pd.DataFrame, str | None] | None:
+    """Tableau des modèles comparés (classés par F1 macro CV) et clé du meilleur.
+
+    Lit ``reports/models_comparison.json`` (``src/compare_models.py``). Renvoie
+    ``None`` si le fichier est absent ou illisible : la page reste affichable.
+    """
+    try:
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+        models = payload["models"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    rows = [
+        {
+            "clé": key,
+            "Modèle": entry.get("display_name", key),
+            "F1 macro (CV)": entry.get("cv_f1_macro"),
+            "F1 macro (test)": (entry.get("test") or {}).get("f1_macro"),
+            "ROC-AUC (test)": (entry.get("test") or {}).get("roc_auc"),
+        }
+        for key, entry in models.items()
+    ]
+    table = pd.DataFrame(rows).sort_values("F1 macro (CV)", ascending=False, na_position="last")
+    best = (payload.get("selection") or {}).get("best")
+    return table.reset_index(drop=True), best
+

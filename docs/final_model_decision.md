@@ -66,7 +66,10 @@ Hyperparamètres retenus pour XGBoost (32 combinaisons testées en CV) :
    une jauge de score. Le SVM du projet ne donne qu'un score de décision
    (`probability=True` est déprécié dans scikit-learn 1.9).
 4. **Sa généralisation est confirmée** : F1 macro 0,7023 en CV, 0,6993 sur le test.
-5. **Le fichier est léger** (≈ 290 Ko) : il peut être versionné, et l'application
+5. **Le classement ne dépend pas du découpage** : avec trois autres graines de folds
+   (0, 1, 2), XGBoost obtient en moyenne 0,6998 (écart-type 0,0003), devant le Random
+   Forest (0,6980) et le SVM (0,6977) mesurés de la même façon (`reports/robustness.md`).
+6. **Le fichier est léger** (≈ 290 Ko) : il peut être versionné, et l'application
    fonctionne dès le clonage du dépôt.
 
 ## 5. Ce que la décision ne prouve pas

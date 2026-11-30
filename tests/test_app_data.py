@@ -95,3 +95,37 @@ def test_prediction_context_helpers(eda_frame):
     usa_rows = app_data.modeling_rows(eda_frame)["country_code"].eq("USA").fillna(False)
     assert n == int(usa_rows.sum())
     assert rate is None or 0.0 <= rate <= 1.0
+
+
+def test_model_results_ranks_by_cv_and_reads_the_best(tmp_path):
+    import json
+
+    payload = {
+        "models": {
+            "zero_r": {"display_name": "Zero-R", "cv_f1_macro": None, "test": {"f1_macro": 0.35, "roc_auc": 0.5}},
+            "svm": {"display_name": "SVM", "cv_f1_macro": 0.69, "test": {"f1_macro": 0.71, "roc_auc": 0.76}},
+            "xgboost": {"display_name": "XGBoost", "cv_f1_macro": 0.70, "test": {"f1_macro": 0.70, "roc_auc": 0.78}},
+        },
+        "selection": {"best": "xgboost"},
+    }
+    path = tmp_path / "comparison.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    table, best = app_data.model_results(path)
+
+    assert best == "xgboost"
+    assert list(table["Modèle"]) == ["XGBoost", "SVM", "Zero-R"]
+
+
+def test_model_results_is_none_without_a_readable_file(tmp_path):
+    assert app_data.model_results(tmp_path / "absent.json") is None
+    broken = tmp_path / "broken.json"
+    broken.write_text("{pas du json", encoding="utf-8")
+    assert app_data.model_results(broken) is None
+
+
+def test_versioned_comparison_designates_xgboost():
+    results = app_data.model_results()
+    assert results is not None
+    table, best = results
+    assert best == "xgboost" and len(table) == 8

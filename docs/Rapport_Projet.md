@@ -273,8 +273,9 @@ La robustesse a ete mesuree en rejouant la validation croisee sur le train avec 
 |---|---:|---:|---:|---:|
 | Random Forest | 0,6980 | 0,0021 | 0,6953 | 0,7003 |
 | SVM | 0,6977 | 0,0010 | 0,6967 | 0,6991 |
+| XGBoost | 0,6998 | 0,0003 | 0,6993 | 0,7002 |
 
-Les scores sont stables : l'ecart-type entre graines est de 0,0021 pour le Random Forest et 0,0010 pour le SVM. Le F1 de validation croisee et le F1 de test sont presque identiques (0,6984 contre 0,6984 pour le Random Forest ; 0,6997 contre 0,7012 pour le SVM). Il n'y a donc pas de signe de surapprentissage severe au niveau agrege. En revanche, le plateau autour de 0,70 suggere une limite du signal disponible dans les six variables, plutot qu'un modele sur-ajuste.
+Les scores sont stables : l'ecart-type entre graines est de 0,0021 pour le Random Forest, 0,0010 pour le SVM et 0,0003 pour XGBoost (meme protocole, rejoue pour le modele final dans `notebooks/03_modeling_evaluation.ipynb`). Sur ces trois graines, XGBoost reste en tete (0,6998 contre 0,6980 et 0,6977) : le classement ne depend pas du decoupage choisi. Le F1 de validation croisee et le F1 de test sont presque identiques (0,6984 contre 0,6984 pour le Random Forest ; 0,6997 contre 0,7012 pour le SVM). Il n'y a donc pas de signe de surapprentissage severe au niveau agrege. En revanche, le plateau autour de 0,70 suggere une limite du signal disponible dans les six variables, plutot qu'un modele sur-ajuste.
 
 ### 5.5 Importance des variables
 
@@ -359,8 +360,9 @@ L'application locale (`streamlit run src/app.py`) comporte trois pages : **Dashb
 
 - **Dashboard EDA**, avec filtres interactifs (pays, secteur, annees, issue) et sept onglets : vue d'ensemble (statistiques descriptives), valeurs manquantes, distributions et densites, frequences categorielles, correlations, geographie et tendances, tests statistiques. Les startups filtrees peuvent etre consultees et telechargees. L'onglet des valeurs manquantes compare les manquants entre succes et echecs (section 3.8). L'onglet de tests recalcule sur la selection courante le chi-deux secteur / issue (avec V de Cramer, residus et analyse de sensibilite), les tests de Mann-Whitney et la correction de Holm, affiche les taux de succes par pays ou par secteur avec leur intervalle de Wilson, et rappelle les valeurs de reference de la section 3.
 - **Analyse de profil** : un formulaire saisit les six variables du protocole ; le modele final renvoie la classe predite, un score sous forme de jauge, le taux de succes moyen des donnees et celui de startups comparables (meme pays, meme secteur). Des avertissements signalent les profils hors du domaine observe (annee posterieure aux donnees, valeur jamais vue a l'entrainement). L'application rappelle que le score n'est pas une probabilite reelle de reussite future.
+- **A propos** : question etudiee, cible, variables, limites, tableau des huit modeles compares (modele final marque) et roles de l'equipe.
 
-L'application est couverte par des tests automatiques (Streamlit `AppTest`) du tableau de bord EDA et de l'analyse de profil, cette derniere avec et sans modele final.
+L'application est couverte par des tests automatiques (Streamlit `AppTest`) du tableau de bord EDA, de la page A propos et de l'analyse de profil, cette derniere avec et sans modele final.
 
 ## 10. Limites et conclusion
 
@@ -379,7 +381,7 @@ Malgré ces limites, les resultats sont coherents et reproductibles. XGBoost, le
 
 Les notebooks rejouent chaque etape sur le fichier canonique : `notebooks/01_eda.ipynb` (analyse exploratoire, figures et tests statistiques, ZM / CS30), `notebooks/02_preprocessing_encoding.ipynb` (audit, variables et pretraitement, TAS) et `notebooks/03_modeling_evaluation.ipynb` (comparaison des huit modeles, verification du modele final, erreurs, seuil, importance par permutation, RSD17). Le document `docs/handoff_eda.md` decrit la transmission du dashboard.
 
-Les tests automatiques couvrent la construction de la cible et des caracteristiques, le decoupage stratifie 80/20 avec `random_state=42`, l'absence de fuite, les metriques d'evaluation, l'entrainement des huit modeles (sur donnees synthetiques), la comparaison, l'export du modele final et l'application Streamlit. La suite complete compte 220 tests, tous reussis dans l'environnement du projet (30 novembre 2026) ; trois tests sont ignores si XGBoost n'est pas installe.
+Les tests automatiques couvrent la construction de la cible et des caracteristiques, le decoupage stratifie 80/20 avec `random_state=42`, l'absence de fuite, les metriques d'evaluation, l'entrainement des huit modeles (sur donnees synthetiques), la comparaison, l'export du modele final et l'application Streamlit. La suite complete compte 224 tests, tous reussis dans l'environnement du projet (30 novembre 2026) ; trois tests sont ignores si XGBoost n'est pas installe.
 
 Commandes de verification :
 
