@@ -94,3 +94,36 @@ def test_reference_values_match_lifelines() -> None:
     )
     assert curve.loc[200, "ci_low"] == pytest.approx(0.975637, abs=1e-6)
     assert sv.logrank_test(data["duration"], data["event"], data["group"])["chi2"] == pytest.approx(586.0391, abs=1e-3)
+
+
+def test_by_basis_selects_rows_and_regroups() -> None:
+    data = pd.DataFrame(
+        {
+            "duration": [1.0, 2.0, 3.0, 4.0],
+            "event": [1, 0, 1, 0],
+            "funding": [100_000.0, 3_000_000.0, 40_000_000.0, 20_000_000.0],
+            "rounds": [1, 1, 4, 2],
+        }
+    )
+    initial = sv.by_basis(data, "initial")
+    assert list(initial.index) == [0, 1]
+    assert initial["group"].tolist() == [sv.FUNDING_GROUPS[0], sv.FUNDING_GROUPS[2]]
+    total = sv.by_basis(data, "total")
+    assert total.loc[2, "group"] == sv.FUNDING_GROUPS[3]
+    per_round = sv.by_basis(data, "per_round")
+    # 40 M$ en 4 tours et 20 M$ en 2 tours : 10 M$ par tour, borne incluse dans « 2 – 10 M$ ».
+    assert per_round.loc[2, "group"] == sv.FUNDING_GROUPS[2]
+    assert per_round.loc[3, "group"] == sv.FUNDING_GROUPS[2]
+    with pytest.raises(ValueError):
+        sv.by_basis(data, "inconnue")
+
+
+def test_initial_funding_reference_values() -> None:
+    if not DATA_PATH.is_file():
+        pytest.skip("CSV réel absent")
+    import app_data
+    import data_loader
+
+    data = sv.by_basis(sv.survival_frame(app_data.build_eda_frame(data_loader.load_raw(DATA_PATH))), "initial")
+    assert len(data) == 21339 and int(data["event"].sum()) == 1963
+    assert sv.logrank_test(data["duration"], data["event"], data["group"])["chi2"] == pytest.approx(176.7, abs=0.05)

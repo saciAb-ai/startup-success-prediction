@@ -62,17 +62,53 @@ def survival_frame(frame: pd.DataFrame, snapshot: pd.Timestamp = SNAPSHOT) -> pd
     funding = pd.to_numeric(frame["funding_total_usd"], errors="coerce")
     year = frame["founding_year"] if "founding_year" in frame.columns else founded.dt.year
     keep = founded.notna() & end.notna() & year.notna() & funding.gt(0) & duration.ge(0) & status.notna()
+    rounds = pd.to_numeric(frame["funding_rounds"], errors="coerce") if "funding_rounds" in frame.columns else pd.Series(np.nan, index=frame.index)
     result = pd.DataFrame(
         {
             "duration": duration[keep].astype(float),
             "event": status[keep].eq("closed").astype(int),
             "status": status[keep],
             "funding": funding[keep],
+            "rounds": rounds[keep],
         }
     )
-    result["group"] = pd.cut(
-        result["funding"], bins=list(FUNDING_EDGES), labels=list(FUNDING_GROUPS), right=True
-    ).astype("object")
+    result["group"] = funding_group(result["funding"])
+    return result
+
+
+def funding_group(amount: pd.Series) -> pd.Series:
+    """Classe de montant (mêmes bornes pour toutes les mesures, pour pouvoir comparer)."""
+    return pd.cut(amount, bins=list(FUNDING_EDGES), labels=list(FUNDING_GROUPS), right=True).astype("object")
+
+
+# Mesure du montant levé utilisée pour former les groupes.
+BASES = {
+    "initial": "Levée initiale exacte (startups à un seul tour)",
+    "total": "Montant total levé (toutes les startups)",
+    "per_round": "Montant moyen par tour (toutes les startups)",
+}
+
+
+def by_basis(data: pd.DataFrame, basis: str = "initial") -> pd.DataFrame:
+    """Sélectionne les lignes et recalcule les groupes selon la mesure du montant levé.
+
+    - ``initial`` : startups n'ayant levé qu'un seul tour ; leur montant total EST
+      leur levée initiale (le fichier ne donne pas le montant de chaque tour) ;
+    - ``total`` : montant total levé, toutes les startups ;
+    - ``per_round`` : montant total divisé par le nombre de tours (approximation
+      du montant d'une levée typique).
+    """
+    if basis not in BASES:
+        raise ValueError(f"Mesure inconnue : {basis!r} (attendu : {', '.join(BASES)}).")
+    result = data.copy()
+    if basis == "initial":
+        result = result.loc[result["rounds"] == 1].copy()
+    elif basis == "per_round":
+        amount = result["funding"] / result["rounds"].where(result["rounds"] > 0)
+        result = result.loc[amount.notna()].copy()
+        result["group"] = funding_group(amount.loc[result.index])
+        return result
+    result["group"] = funding_group(result["funding"])
     return result
 
 
