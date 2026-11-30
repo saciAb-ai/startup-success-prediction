@@ -3,10 +3,10 @@
 > **Décision :** le modèle final de l'équipe est le **méta-modèle Stacking**
 > (Random Forest + LightGBM + régression logistique ElasticNet, combinés par une
 > régression logistique), exporté dans `models/final_pipeline.joblib`.
-> Décision du 2026-11-30, en appliquant le critère fixé à l'avance par le
-> protocole, avec l'accord du chef d'équipe (IASD23).
+> Décision d'équipe du 2026-11-30, appliquant le critère de classement défini par
+> le protocole (F1 macro en validation croisée).
 
-## 1. Règle de décision (fixée avant les résultats)
+## 1. Critère de décision (fixé avant les résultats)
 
 | Élément | Valeur |
 |---|---|
@@ -15,6 +15,7 @@
 | Rôle du jeu de test | confirmer **une seule fois** la généralisation du modèle retenu ; il ne sert jamais à choisir |
 | Données | `data/raw/startup_data.csv` (sans ISR) : 13 129 lignes labellisées, train 10 503 / test 2 626 |
 | Variables | `country_code`, `state_code`, `region`, `city`, `primary_category`, `founding_year` |
+| Liste des candidats | **élargie en cours de projet** : 8 modèles (6 imposés + XGBoost et AdaBoost), puis LightGBM, régression ElasticNet et Stacking. Le **critère de classement**, lui, n'a pas changé. |
 
 Le classement est calculé par `src/compare_models.py` (section « Classement » de
 [`reports/models_comparison.md`](../reports/models_comparison.md)).
@@ -23,11 +24,13 @@ Le classement est calculé par `src/compare_models.py` (section « Classement »
 
 1. **Comparaison stricte (30/11, matin).** Les 8 premiers modèles (6 imposés + XGBoost et AdaBoost) ont été
    rejoués dans un environnement unique ; XGBoost était premier (F1 macro CV 0,7023) et avait été exporté.
-2. **Évaluation du professeur.** Elle recommande un méta-modèle *Stacking combinant Random Forest, LightGBM et
-   régression logistique pénalisée ElasticNet*. Ces trois modèles et le Stacking ont été ajoutés
-   (`src/train_stacking.py`) avec **exactement le même protocole**.
-3. **Application de la règle.** Le Stacking obtient le meilleur F1 macro en validation croisée : selon la règle fixée
-   à l'avance, il devient le modèle final. XGBoost reste disponible (`--model xgboost`).
+2. **Retour du professeur.** Parmi les approfondissements, il suggère d'évaluer l'apport d'un
+   `VotingClassifier` ou `StackingClassifier` combinant Random Forest et Gradient Boosting.
+   L'équipe a retenu un Stacking **Random Forest + LightGBM + ElasticNet** et l'a ajouté
+   (`src/train_stacking.py`) avec **exactement le même protocole** ; LightGBM et la régression
+   ElasticNet sont des choix d'équipe, pas une prescription du professeur.
+3. **Application du critère.** Le Stacking obtient le meilleur F1 macro en validation croisée : selon le critère fixé
+   à l'avance (le critère, pas la liste des candidats), il devient le modèle final. XGBoost reste disponible (`--model xgboost`).
 
 Environnement commun à toutes les sources : Python 3.14, scikit-learn 1.9.1, pandas 3.1.0, numpy 2.5.4,
 XGBoost 3.4.1, LightGBM 4.7.0.
@@ -68,7 +71,8 @@ validation croisée interne à 5 folds.
 ## 5. Ce que la décision ne prouve pas
 
 - **L'écart avec les suivants est faible** (0,0040 avec LightGBM), de l'ordre de l'écart-type entre folds (0,0148).
-  Le Stacking est retenu parce que la règle était fixée d'avance, pas parce qu'il serait nettement supérieur.
+  Le Stacking est retenu parce que le **critère** était fixé d'avance, pas parce qu'il serait nettement supérieur ;
+  la liste des candidats, elle, s'est élargie en cours de projet (§2).
 - Sur le test seul, le SVM a un F1 macro légèrement supérieur (0,7012 contre 0,7003). Le choisir pour cette raison
   serait **utiliser le test pour sélectionner**, ce que le protocole interdit.
 - Le rappel de la classe fermeture reste le point faible (0,615) : 474 faux positifs contre 300 faux négatifs sur
