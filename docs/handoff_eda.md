@@ -239,7 +239,13 @@ Un nouvel onglet **« Tests statistiques »** contenant :
 - Afficher le périmètre courant : nombre de lignes, nombre de succès, nombre
   d'échecs, et éventuellement les manquants par variable.
 
-### 4.3 Phase 2 — différée
+### 4.3 Phase 2 — différée, puis réalisée
+
+> **Mise à jour du 2026-11-30 :** la Phase 2 a été intégrée par RSD17 (PR #27,
+> `src/app_outcomes.py`) : intervalles de Wilson par pays et par secteur (onglet
+> « Tests statistiques ») et manquants selon l'issue (onglet « Valeurs manquantes »).
+> Les valeurs de référence ci-dessous sont reproduites par `tests/test_app_outcomes.py`.
+
 
 Les éléments suivants ne font pas partie de cette passation :
 
@@ -770,7 +776,7 @@ séparée. ZM ne modifie pas ce document.
 - Le fichier commité a déjà retiré 965 lignes israéliennes. Cette attribution
   est fortement étayée par les effectifs (66 368 → 65 403 ; operating −760,
   closed −77, acquired −86, ipo −42 = 965), mais elle **attend encore la
-  confirmation de TAS / du propriétaire du dépôt** : le CSV non filtré
+  confirmation de CS28 / du propriétaire du dépôt** : le CSV non filtré
   d'origine n'est pas disponible pour une comparaison octet par octet.
 - `targets.prepare_target` exclut les startups `operating` : l'échantillon
   labellisé est conditionné au fait d'avoir connu une issue.

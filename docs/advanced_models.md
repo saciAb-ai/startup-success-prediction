@@ -1,6 +1,6 @@
 # Modeles avances - Random Forest et SVM
 
-**Auteur :** `bl` (GitHub `bl7j`)
+**Auteur :** RSD16 (GitHub `bl7j`)
 **Fichier :** `src/train_advanced.py`
 **Tests :** `tests/test_train_advanced.py` (24 tests)
 **Statut :** fusionné dans `main` via la PR #2 (merge commit `41793f0`) - <https://github.com/saciAb-ai/startup-success-prediction/pull/2>
