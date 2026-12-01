@@ -70,6 +70,14 @@ def test_build_metadata_rejects_an_unknown_model() -> None:
         efm.build_metadata("knn", {}, {}, DATASET)
 
 
+def test_build_metadata_defaults_to_the_official_student_code() -> None:
+    """Relecture RSD16 : pas de pseudonyme GitHub dans les métadonnées livrées."""
+    metadata = efm.build_metadata("random_forest", {}, {}, DATASET)
+
+    assert efm.DEFAULT_TRAINED_BY == "RSD16"
+    assert metadata["trained_by"] == "RSD16"
+
+
 def test_export_pipeline_writes_both_files_and_reloads(tmp_path: Path) -> None:
     output = tmp_path / "final_pipeline.joblib"
     written = efm.export_pipeline(_fitted_forest(), output, _metadata())

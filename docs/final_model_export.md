@@ -61,7 +61,9 @@ python src/export_final_model.py --model random_forest --output models/final_pip
 ```
 
 Options disponibles : `--data`, `--results`, `--output`, `--max-year`,
-`--limit`, `--trained-by`.
+`--limit`, `--trained-by`. Par défaut, `--trained-by` inscrit le code officiel
+`RSD16` (auteur du script) ; l'export du modèle final livré a été fait avec
+`--trained-by RSD17`, qui a entraîné le Stacking retenu.
 
 Le script :
 
@@ -80,7 +82,7 @@ Le script :
 {
   "model_key": "random_forest",
   "model_name": "Random Forest",
-  "trained_by": "bl7j",
+  "trained_by": "RSD16",
   "sklearn_version": "1.9.1",
   "features": [
     "country_code", "state_code", "region",
