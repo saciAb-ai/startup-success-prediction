@@ -813,11 +813,12 @@ def compute_robustness(
     means = [row["mean"] for row in rows]
     return {
         "model": model_name,
+        # Toujours un objet JSON : la valeur "defaults" (texte) cassait le
+        # schema du rapport quand aucun hyperparametre n'etait fourni.
         "params": {
             key.replace("model__", ""): value
             for key, value in (params or {}).items()
-        }
-        or "defaults",
+        },
         "scoring": scoring,
         "n_splits": int(n_splits),
         "seeds": rows,

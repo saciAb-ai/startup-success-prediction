@@ -294,6 +294,21 @@ def test_compute_robustness_rejects_an_empty_seed_list() -> None:
         ta.compute_robustness("random_forest", X, y, seeds=())
 
 
+def test_compute_robustness_keeps_a_json_object_for_default_params(monkeypatch) -> None:
+    """Relecture RSD16 : 'params' reste un dict, meme sans best_params."""
+    X, y = make_training_data(n_rows=300, seed=2)
+    monkeypatch.setattr(
+        ta,
+        "build_pipeline_from_params",
+        lambda _name, _params: ta.build_random_forest_pipeline(n_estimators=5),
+    )
+
+    result = ta.compute_robustness("random_forest", X, y, seeds=(0,))
+
+    assert result["params"] == {}
+    assert isinstance(result["params"], dict)
+
+
 # ---------------------------------------------------------------------------
 # Restitution
 # ---------------------------------------------------------------------------
