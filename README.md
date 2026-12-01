@@ -17,7 +17,7 @@ Les choix de préparation, le découpage des données et le critère d’évalua
 
 ## Installation
 
-Testé avec **Python 3.11** (scikit-learn 1.9.1, pandas 3.1.1, numpy 2.4.6, XGBoost 3.2.0, LightGBM 4.7.0) et **Python 3.14** (pandas 3.1.0, numpy 2.5.4, XGBoost 3.4.1) : **277 tests collectés, 274 réussis et 3 ignorés** avec les dépendances complètes, modèle final rechargé avec des métriques identiques. Sans XGBoost/LightGBM, les tests du module Stacking et certains tests d'export sont automatiquement sautés. Les versions qui ont produit `models/final_pipeline.joblib` sont épinglées dans `requirements.txt`.
+Testé avec **Python 3.11** (scikit-learn 1.9.1, pandas 3.1.1, numpy 2.4.6, XGBoost 3.2.0, LightGBM 4.7.0) et **Python 3.14** (pandas 3.1.0, numpy 2.5.4, XGBoost 3.4.1) : **278 tests collectés, 275 réussis et 3 ignorés** avec les dépendances complètes, modèle final rechargé avec des métriques identiques. Sans XGBoost/LightGBM, les tests du module Stacking et certains tests d'export sont automatiquement sautés. Les versions qui ont produit `models/final_pipeline.joblib` sont épinglées dans `requirements.txt`.
 
 ```bash
 pip install -r requirements.txt
@@ -102,7 +102,7 @@ Le contrat d'intégration est décrit dans [`docs/app_integration.md`](docs/app_
 ## Reproduire les résultats
 
 ```bash
-python -m pytest -q                                   # 277 tests (274 réussis, 3 ignorés)
+python -m pytest -q                                   # 278 tests (275 réussis, 3 ignorés)
 python docs/rapport/check_sections_8_9.py             # cohérence des sections 8 et 9 du rapport
 python src/train_classical.py                         # Zero-R, KNN, arbre, Naive Bayes
 python src/train_advanced.py --run --output reports/advanced_models_results.json
