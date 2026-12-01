@@ -104,6 +104,13 @@ def test_cross_validation_is_stratified_five_folds() -> None:
         ta.build_cross_validation(n_splits=3)
 
 
+def test_count_grid_combinations_counts_configurations_not_grids() -> None:
+    """Relecture RSD16 : 8 essais RF et 5 essais SVM, pas 1 et 2 grilles."""
+    assert ta.count_grid_combinations(ta.get_random_forest_param_grid()) == 8
+    assert ta.count_grid_combinations(ta.get_svm_param_grid()) == 5
+    assert ta.count_grid_combinations({"model__a": [1, 2], "model__b": [3]}) == 2
+
+
 def test_prepare_experiment_returns_two_unfitted_searches() -> None:
     experiment = ta.prepare_experiment(rf_n_jobs=1, svm_n_jobs=1)
     assert set(experiment) == {"random_forest", "svm"}
@@ -154,6 +161,21 @@ def test_load_dataset_rejects_a_missing_file(tmp_path: Path) -> None:
     missing = tmp_path / "absent.csv"
     with pytest.raises(FileNotFoundError):
         ta.load_dataset(missing)
+
+
+def test_fit_and_evaluate_logs_the_real_number_of_folds(capsys: pytest.CaptureFixture[str]) -> None:
+    """Le journal ne doit pas afficher « 5 folds » quand la CV en contient 2."""
+    X, y = make_training_data(n_rows=300, seed=13)
+    cv = StratifiedKFold(n_splits=2, shuffle=True, random_state=0)
+    search = ta.build_random_forest_search(
+        param_grid={"model__n_estimators": [10, 20]}, cv=cv, n_jobs=1
+    )
+
+    result = ta.fit_and_evaluate("relecture", search, X, y, X, y)
+
+    output = capsys.readouterr().out
+    assert "2 combinaisons x 2 folds" in output
+    assert 0.0 <= result["test"]["f1_macro"] <= 1.0
 
 
 # ---------------------------------------------------------------------------
@@ -270,6 +292,21 @@ def test_compute_robustness_rejects_an_empty_seed_list() -> None:
     X, y = make_training_data(n_rows=300, seed=2)
     with pytest.raises(ValueError):
         ta.compute_robustness("random_forest", X, y, seeds=())
+
+
+def test_compute_robustness_keeps_a_json_object_for_default_params(monkeypatch) -> None:
+    """Relecture RSD16 : 'params' reste un dict, meme sans best_params."""
+    X, y = make_training_data(n_rows=300, seed=2)
+    monkeypatch.setattr(
+        ta,
+        "build_pipeline_from_params",
+        lambda _name, _params: ta.build_random_forest_pipeline(n_estimators=5),
+    )
+
+    result = ta.compute_robustness("random_forest", X, y, seeds=(0,))
+
+    assert result["params"] == {}
+    assert isinstance(result["params"], dict)
 
 
 # ---------------------------------------------------------------------------

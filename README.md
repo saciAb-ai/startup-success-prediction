@@ -102,7 +102,8 @@ Le contrat d'intégration est décrit dans [`docs/app_integration.md`](docs/app_
 ## Reproduire les résultats
 
 ```bash
-python -m pytest -q                                   # 268 tests
+python -m pytest -q                                   # 277 tests (274 réussis, 3 ignorés)
+python docs/rapport/check_sections_8_9.py             # cohérence des sections 8 et 9 du rapport
 python src/train_classical.py                         # Zero-R, KNN, arbre, Naive Bayes
 python src/train_advanced.py --run --output reports/advanced_models_results.json
 python src/train_ensemble.py                          # XGBoost, AdaBoost
@@ -138,7 +139,7 @@ Chaque membre est désigné par son **code étudiant officiel** (anonymat demand
 | IASD23 | Chef d'équipe, coordination, protocole | `docs/methodology.md`, cible (`targets.py`), découpage (`splitting.py`), évaluation (`evaluation.py`), alignement du protocole |
 | CS28 | Données et prétraitement | `data_loader.py`, `features.py`, `preprocessing.py`, notebook `02_preprocessing_encoding.ipynb`, protection des données |
 | CS23 | Modèles classiques et ensemblistes | Zero-R, KNN, arbre de décision, Naive Bayes (`train_classical.py`), XGBoost et AdaBoost (`train_ensemble.py`) |
-| RSD16 | Modèles avancés | Random Forest et SVM (`train_advanced.py`), comparaison (`compare_models.py`), export du pipeline (`export_final_model.py`) |
+| RSD16 | Modèles avancés | Random Forest et SVM (`train_advanced.py`), comparaison (`compare_models.py`), export du pipeline (`export_final_model.py`), relecture des sections 8 et 9 et garde sur le modèle final (`docs/rapport/validation_RSD16.md`) |
 | CS30 | EDA, tests statistiques, rapport | notebook `01_eda.ipynb`, chi-deux, Mann-Whitney, Holm, `docs/handoff_eda.md`, rapport scientifique |
 | RSD17 | Application Streamlit | dashboard EDA (9 onglets dont les tests statistiques), page d'analyse de profil, intégration du modèle final |
 
@@ -148,4 +149,5 @@ Chaque membre est désigné par son **code étudiant officiel** (anonymat demand
 - [`docs/app_integration.md`](docs/app_integration.md) — contrat d’intégration du modèle dans l’application
 - [`docs/handoff_preprocessing.md`](docs/handoff_preprocessing.md) — notes de passage pour le prétraitement/pipeline
 - [`docs/final_model_decision.md`](docs/final_model_decision.md) — choix et justification du modèle final
+- [`docs/rapport/validation_RSD16.md`](docs/rapport/validation_RSD16.md) — fiche de relecture des sections 8 et 9
 - [`docs/Rapport_Projet.pdf`](docs/Rapport_Projet.pdf) — rapport scientifique LaTeX (source : [`docs/rapport/`](docs/rapport/))

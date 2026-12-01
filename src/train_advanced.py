@@ -255,6 +255,36 @@ def build_cross_validation(
     )
 
 
+def _product(values: Iterable[int]) -> int:
+    """Produit d'une suite de petits entiers (grilles de taille modeste)."""
+    result = 1
+    for value in values:
+        result *= value
+    return result
+
+
+def count_grid_combinations(
+    param_grid: Mapping[str, Iterable[Any]]
+    | Sequence[Mapping[str, Iterable[Any]]],
+) -> int:
+    """Nombre de combinaisons d'hyperparametres reelement explorees.
+
+    Une grille unique est un produit des tailles de ses listes ; une liste de
+    grilles (cas du SVM) est une somme de ces produits. Le journal
+    d'entrainement doit afficher ce nombre, pas celui des grilles, sinon 8
+    combinaisons sont annoncees comme « 1 grille ».
+    """
+    grids: Sequence[Mapping[str, Iterable[Any]]] = (
+        [param_grid]
+        if isinstance(param_grid, Mapping)
+        else list(param_grid)
+    )
+    return sum(
+        _product(len(list(values)) for values in grid.values())
+        for grid in grids
+    )
+
+
 # ---------------------------------------------------------------------------
 # D. Objets de recherche (non entraines)
 # ---------------------------------------------------------------------------
@@ -430,7 +460,12 @@ def fit_and_evaluate(
     Le jeu de test n'est utilise qu'une seule fois, apres la validation
     croisee : aucun choix d'hyperparametre ne depend de lui.
     """
-    print(f"[{name}] ajustement en cours ({len(search.param_grid)} grilles x 5 folds)...", flush=True)
+    combinations = count_grid_combinations(search.param_grid)
+    folds = search.cv.get_n_splits() if hasattr(search.cv, "get_n_splits") else int(search.cv)
+    print(
+        f"[{name}] ajustement en cours ({combinations} combinaisons x {folds} folds)...",
+        flush=True,
+    )
     start = time.perf_counter()
     search.fit(X_train, y_train)
     fit_seconds = time.perf_counter() - start
@@ -778,11 +813,12 @@ def compute_robustness(
     means = [row["mean"] for row in rows]
     return {
         "model": model_name,
+        # Toujours un objet JSON : la valeur "defaults" (texte) cassait le
+        # schema du rapport quand aucun hyperparametre n'etait fourni.
         "params": {
             key.replace("model__", ""): value
             for key, value in (params or {}).items()
-        }
-        or "defaults",
+        },
         "scoring": scoring,
         "n_splits": int(n_splits),
         "seeds": rows,

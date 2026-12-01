@@ -70,6 +70,14 @@ def test_build_metadata_rejects_an_unknown_model() -> None:
         efm.build_metadata("knn", {}, {}, DATASET)
 
 
+def test_build_metadata_defaults_to_the_official_student_code() -> None:
+    """Relecture RSD16 : pas de pseudonyme GitHub dans les métadonnées livrées."""
+    metadata = efm.build_metadata("random_forest", {}, {}, DATASET)
+
+    assert efm.DEFAULT_TRAINED_BY == "RSD16"
+    assert metadata["trained_by"] == "RSD16"
+
+
 def test_export_pipeline_writes_both_files_and_reloads(tmp_path: Path) -> None:
     output = tmp_path / "final_pipeline.joblib"
     written = efm.export_pipeline(_fitted_forest(), output, _metadata())
@@ -151,6 +159,43 @@ def test_default_results_path_depends_on_the_model() -> None:
     assert efm.default_results_path("xgboost") == Path(efm.DEFAULT_ENSEMBLE_RESULTS)
     assert efm.default_results_path("adaboost") == Path(efm.DEFAULT_ENSEMBLE_RESULTS)
     assert efm.default_results_path("svm") == Path(ta.DEFAULT_RESULTS_PATH)
+
+
+def test_final_status_is_reserved_to_the_team_decision() -> None:
+    """Relecture RSD16 : --final ne doit pas promouvoir un simple candidat."""
+    assert efm.FINAL_MODEL_KEY == "stacking"
+    with pytest.raises(ValueError, match="reserve a 'stacking'"):
+        efm.run_export("xgboost", final=True)
+
+
+def test_run_export_accepts_final_status_for_stacking(monkeypatch, tmp_path: Path) -> None:
+    class DummyPipeline:
+        def fit(self, X, y):
+            return self
+
+    monkeypatch.setattr(
+        efm,
+        "load_recorded_results",
+        lambda _path: {
+            "stacking": {"best_params": {}, "test": {"f1_macro": 0.7}, "cv_score": 0.7}
+        },
+    )
+    monkeypatch.setattr(
+        efm.ta,
+        "load_dataset",
+        lambda **_kwargs: ("X_train", "X_test", "y_train", "y_test", DATASET),
+    )
+    monkeypatch.setattr(efm, "build_untrained_pipeline", lambda *_args: DummyPipeline())
+    monkeypatch.setattr(
+        efm,
+        "export_pipeline",
+        lambda _pipeline, output, _metadata: Path(output),
+    )
+
+    exported = efm.run_export("stacking", final=True, output=tmp_path / "model.joblib")
+
+    assert exported["metadata"]["export_status"] == efm.FINAL_STATUS
+    assert exported["metadata"]["model_key"] == "stacking"
 
 
 @pytest.mark.parametrize("model_name", ["xgboost", "adaboost"])

@@ -97,7 +97,12 @@ def build_lightgbm(**params: Any):
     """Pipeline commun + LightGBM (arbres : pas de standardisation)."""
     from lightgbm import LGBMClassifier
 
-    model = LGBMClassifier(random_state=RANDOM_STATE, n_jobs=1, verbose=-1, **params)
+    # Les valeurs du protocole sont des defauts surchargeables, pas des
+    # arguments dupliques : un best_params contenant random_state/n_jobs
+    # ne doit pas lever TypeError.
+    settings = {"random_state": RANDOM_STATE, "n_jobs": 1, "verbose": -1}
+    settings.update(params)
+    model = LGBMClassifier(**settings)
     return preprocessing.build_pipeline(model, scale=False)
 
 
@@ -117,10 +122,14 @@ def build_elasticnet(**params: Any):
 
 def build_random_forest(**params: Any):
     """Pipeline commun + Random Forest (hyperparamètres de train_advanced.py)."""
-    settings = {**DEFAULT_RF_PARAMS, **params}
-    model = RandomForestClassifier(
-        random_state=RANDOM_STATE, n_jobs=1, class_weight="balanced", **settings
-    )
+    settings = {
+        "random_state": RANDOM_STATE,
+        "n_jobs": 1,
+        "class_weight": "balanced",
+        **DEFAULT_RF_PARAMS,
+    }
+    settings.update(params)
+    model = RandomForestClassifier(**settings)
     return preprocessing.build_pipeline(model, scale=False)
 
 

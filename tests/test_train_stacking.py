@@ -57,3 +57,15 @@ def test_run_tunes_on_train_and_reports_every_model(prepared, monkeypatch, tmp_p
 
 def test_recorded_rf_params_fall_back_to_defaults(tmp_path) -> None:
     assert ts.recorded_rf_params(tmp_path / "absent.json") == ts.DEFAULT_RF_PARAMS
+
+
+def test_builders_allow_overriding_protocol_defaults() -> None:
+    """Relecture RSD16 : un best_params peut surcharger graines et parallelisme."""
+    lightgbm = ts.build_lightgbm(random_state=7, n_jobs=2)
+    forest = ts.build_random_forest(class_weight=None, n_jobs=2, n_estimators=10)
+
+    assert lightgbm.named_steps["model"].random_state == 7
+    assert lightgbm.named_steps["model"].n_jobs == 2
+    assert forest.named_steps["model"].class_weight is None
+    assert forest.named_steps["model"].n_jobs == 2
+    assert forest.named_steps["model"].n_estimators == 10

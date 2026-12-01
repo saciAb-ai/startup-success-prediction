@@ -11,7 +11,9 @@
 > [`final_model_decision.md`](final_model_decision.md). Le script gère désormais
 > `random_forest`, `svm`, `xgboost`, `adaboost`, `lightgbm`, `logreg_elasticnet` et
 > `stacking` ; l'option `--final` marque le
-> fichier `export_status = final_team_model`. Sans `--final`, le fichier reste un
+> fichier `export_status = final_team_model` et n'est acceptée que pour
+> `stacking` (tout autre modèle reste un candidat et lève une `ValueError`).
+> Sans `--final`, le fichier reste un
 > candidat (`candidate_not_validated`), comme décrit ci-dessous.
 
 ---
@@ -61,7 +63,9 @@ python src/export_final_model.py --model random_forest --output models/final_pip
 ```
 
 Options disponibles : `--data`, `--results`, `--output`, `--max-year`,
-`--limit`, `--trained-by`.
+`--limit`, `--trained-by`. Par défaut, `--trained-by` inscrit le code officiel
+`RSD16` (auteur du script) ; l'export du modèle final livré a été fait avec
+`--trained-by RSD17`, qui a entraîné le Stacking retenu.
 
 Le script :
 
@@ -80,7 +84,7 @@ Le script :
 {
   "model_key": "random_forest",
   "model_name": "Random Forest",
-  "trained_by": "bl7j",
+  "trained_by": "RSD16",
   "sklearn_version": "1.9.1",
   "features": [
     "country_code", "state_code", "region",
