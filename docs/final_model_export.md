@@ -11,7 +11,9 @@
 > [`final_model_decision.md`](final_model_decision.md). Le script gère désormais
 > `random_forest`, `svm`, `xgboost`, `adaboost`, `lightgbm`, `logreg_elasticnet` et
 > `stacking` ; l'option `--final` marque le
-> fichier `export_status = final_team_model`. Sans `--final`, le fichier reste un
+> fichier `export_status = final_team_model` et n'est acceptée que pour
+> `stacking` (tout autre modèle reste un candidat et lève une `ValueError`).
+> Sans `--final`, le fichier reste un
 > candidat (`candidate_not_validated`), comme décrit ci-dessous.
 
 ---

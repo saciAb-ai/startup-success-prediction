@@ -7,9 +7,10 @@ Statut
 ------
 Par defaut, le fichier produit est un **candidat** (``candidate_not_validated``).
 L'option ``--final`` inscrit le statut ``final_team_model`` : elle est reservee
-au modele retenu par l'equipe, dont le choix et la justification sont ecrits
-dans ``docs/final_model_decision.md`` (critere unique : F1 macro en validation
-croisee, sur le tableau comparatif de ``src/compare_models.py``).
+au modele retenu par l'equipe (``stacking``), dont le choix et la justification
+sont ecrits dans ``docs/final_model_decision.md`` (critere unique : F1 macro en
+validation croisee, sur le tableau comparatif de ``src/compare_models.py``).
+Tenter d'utiliser ``--final`` avec un autre modele leve une ``ValueError``.
 
 Role de ce module
 -----------------
@@ -93,6 +94,7 @@ EXPORT_STATUS = "candidate_not_validated"
 VALIDATION_REQUIRED = "tableau comparatif global des 6 modeles valide par SA"
 FINAL_STATUS = "final_team_model"
 DECISION_DOCUMENT = "docs/final_model_decision.md"
+FINAL_MODEL_KEY = "stacking"
 # Code étudiant officiel de l'auteur du script (anonymat demandé dans le rapport).
 DEFAULT_TRAINED_BY = "RSD16"
 
@@ -258,9 +260,14 @@ def run_export(
     Le jeu de test n'est pas utilise : les metriques enregistrees dans le JSON
     de ``--run`` sont recopiees dans les metadonnees. Le fichier produit porte
     le statut ``candidate_not_validated`` : il ne remplace pas la decision
-    d'equipe sur le modele final, sauf avec ``final=True`` (statut
-    ``final_team_model``).
+    d'equipe sur le modele final, sauf avec ``final=True`` et le modele retenu
+    (``FINAL_MODEL_KEY``, statut ``final_team_model``).
     """
+    if final and model_name != FINAL_MODEL_KEY:
+        raise ValueError(
+            f"Le statut final_team_model est reserve a {FINAL_MODEL_KEY!r} "
+            f"({DECISION_DOCUMENT}) ; {model_name!r} reste un candidat."
+        )
     if results_path is None:
         results_path = default_results_path(model_name)
     recorded = load_recorded_results(results_path)
