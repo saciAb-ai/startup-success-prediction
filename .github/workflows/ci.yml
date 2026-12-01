@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests-et-rapport:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupération du dépôt
+        uses: actions/checkout@v4
+
+      - name: Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Installation des dépendances
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+
+      - name: Suite complète de tests
+        run: python -m pytest -q
+
+      - name: Cohérence des sections 8 et 9 du rapport
+        run: python docs/rapport/check_sections_8_9.py
+
+      - name: Compteurs de tests du README et du rapport
+        run: python docs/rapport/check_test_count.py
