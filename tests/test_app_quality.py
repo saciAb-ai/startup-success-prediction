@@ -54,3 +54,22 @@ def test_value_checks_and_types() -> None:
     types = aq.types_table(_frame()).set_index("colonne")
     assert types.loc["permalink", "valeurs distinctes"] == 4
     assert "manquant" in types.loc["funding_total_usd", "traitement"]
+
+
+def test_out_of_range_dates_are_readable_whatever_the_pandas_version() -> None:
+    """Régression : pandas 2 ne représente pas 1015 ou 2914 ; ces dates restent « lisibles, hors plage »."""
+    frame = pd.DataFrame(
+        {
+            "founded_at": ["1015-01-30", "2914-01-01", "2010-02-30", "2010-13-01", "2005-06-15", None],
+            "first_funding_at": ["2004-01-01", "2915-01-01", "2011-01-01", "2011-01-01", "2006-01-01", "2006-01-01"],
+            "last_funding_at": ["2004-01-01", "2915-01-01", "2011-01-01", "2011-01-01", "2006-01-01", "2006-01-01"],
+        }
+    )
+    table = aq.date_checks(frame).set_index("contrôle")["lignes"]
+    assert table["founded_at : renseignée mais illisible"] == 2  # 30 février, mois 13
+    assert table["founded_at : année hors [1900 ; 2026]"] == 2  # 1015 et 2914
+    assert table["first_funding_at : année hors [1900 ; 2026]"] == 1
+    # Comparaisons possibles : 2004 > 1015, 2915 > 2914, 2006 > 2005 : aucun financement avant la création.
+    assert table["Premier financement avant la création"] == 0
+    parsed = aq.parse_iso_dates(frame["founded_at"])
+    assert parsed["year"].tolist()[:2] == [1015, 2914]
