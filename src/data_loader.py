@@ -239,6 +239,9 @@ def audit(df: pd.DataFrame, current_year: int | None = None) -> dict:
     }
 
     founded = pd.to_datetime(df["founded_at"], errors="coerce", format="mixed")
+    # Une date absente n'est pas une date illisible : les deux cas sont
+    # comptes separement pour rester comparables a l'onglet Qualite.
+    filled = df["founded_at"].notna()
     years = founded.dt.year
     valid_years = years.dropna()
     too_old = int((valid_years < MIN_PLAUSIBLE_YEAR).sum())
@@ -254,7 +257,8 @@ def audit(df: pd.DataFrame, current_year: int | None = None) -> dict:
         "missing_cells": int(missing_counts.sum()),
         "status_counts": status_counts,
         "founded_at": {
-            "n_unparsed": int(founded.isna().sum()),
+            "n_missing": int((~filled).sum()),
+            "n_unparsed": int((filled & founded.isna()).sum()),
             "min_year": None if valid_years.empty else int(valid_years.min()),
             "max_year": None if valid_years.empty else int(valid_years.max()),
             "n_before_1900": too_old,
@@ -283,6 +287,7 @@ def print_report(report: dict) -> None:
 
     dates = report["founded_at"]
     print("\nColonne founded_at :")
+    print(f"  dates manquantes : {dates['n_missing']}")
     print(f"  dates illisibles : {dates['n_unparsed']}")
     print(f"  annee minimale   : {dates['min_year']}")
     print(f"  annee maximale   : {dates['max_year']}")
@@ -307,9 +312,17 @@ def _demo() -> None:
     assert report["n_duplicates"] == 0
     assert report["status_counts"]["<manquant>"] == 1
     assert report["missing"]["city"] == 2
+    assert report["founded_at"]["n_missing"] == 0
     assert report["founded_at"]["n_unparsed"] == 0
     assert report["founded_at"]["n_before_1900"] == 1
     assert report["founded_at"]["n_in_future"] == 1
+
+    # Validation CS28 : une date absente est comptee comme manquante, pas comme
+    # illisible (alignement avec le controle qualite du rapport, section 3).
+    missing_date = example.copy()
+    missing_date.loc[0, "founded_at"] = None
+    dates_with_missing = audit(missing_date, current_year=2026)["founded_at"]
+    assert dates_with_missing["n_missing"] == 1 and dates_with_missing["n_unparsed"] == 0
 
     # Garde-fou : nom non canonique et mauvais effectif doivent etre signales.
     alerts = reference_warnings(example, Path("autre.csv"))
