@@ -34,7 +34,7 @@ Résultat attendu : `Relecture RSD16 : sections 8 et 9 cohérentes avec les rés
 
 Comme aucun moteur LaTeX (`pdflatex`, `xelatex`, `lualatex`, `tectonic`) n'est installé dans l'environnement, le PDF versionné n'a pas été recompilé. Son texte et sa pagination ont été contrôlés directement : le fichier fait bien 23 pages et les sections 8 et 9 y sont exactes.
 
-**Point à signaler :** la relecture ajoute 9 tests, portant le total de 268 à 277 (274 réussis, 3 ignorés). `README.md` et la source `\NbTests` de `rapport_projet.tex` ont été mis à jour, mais le binaire `docs/Rapport_Projet.pdf` mentionne encore 268 tests dans sa section « Reproductibilité ». Il faudra régénérer la copie avec `python docs/rapport/build.py --latex` dès qu'un moteur LaTeX sera disponible. Aucune autre erreur n'a été relevée dans le PDF relu.
+**Point à signaler :** la relecture ajoute 10 tests, portant le total de 268 à 278 (275 réussis, 3 ignorés). `README.md` et la source `\NbTests` de `rapport_projet.tex` ont été mis à jour, mais le binaire `docs/Rapport_Projet.pdf` mentionne encore 268 tests dans sa section « Reproductibilité ». Il faudra régénérer la copie avec `python docs/rapport/build.py --latex` dès qu'un moteur LaTeX sera disponible. Aucune autre erreur n'a été relevée dans le PDF relu.
 
 ## Corrections apportées
 
@@ -50,9 +50,17 @@ Comme aucun moteur LaTeX (`pdflatex`, `xelatex`, `lualatex`, `tectonic`) n'est i
 ## Vérification
 
 - Suites ciblées : `tests/test_train_advanced.py`, `tests/test_export_final_model.py`, `tests/test_train_stacking.py`, `tests/test_report_sections_8_9.py` — toutes réussies.
-- Suite complète : `.\.venv\Scripts\python.exe -m pytest -q` → **274 réussis, 3 ignorés, 0 échec** (7 avertissements `FutureWarning` de scikit-learn sur `penalty`, hors périmètre). Les 10 échecs observés lors d'une première exécution étaient dus à l'absence du paquet `plotly` dans l'environnement virtuel, déjà déclaré dans `requirements.txt` ; l'installation de `plotly>=5.18` les a fait disparaître sans modification de code.
+- Suite complète : `.\.venv\Scripts\python.exe -m pytest -q` → **275 réussis, 3 ignorés, 0 échec** (7 avertissements `FutureWarning` de scikit-learn sur `penalty`, hors périmètre). Les 10 échecs observés lors d'une première exécution étaient dus à l'absence du paquet `plotly` dans l'environnement virtuel, déjà déclaré dans `requirements.txt` ; l'installation de `plotly>=5.18` les a fait disparaître sans modification de code.
+- Cohérence des compteurs : `python docs/rapport/check_test_count.py` → **278 tests collectés, README et LaTeX alignés**.
 - PDF : `docs/Rapport_Projet.pdf`, 23 pages, aucune incohérence relevée dans les sections relues ; seul le compteur de tests est désormais à régénérer (voir ci-dessus).
 
 ## Conclusion
 
-Les sections 8 et 9 du rapport et la copie finale du PDF ne nécessitent aucune correction supplémentaire. Les six corrections apportées renforcent la traçabilité des journaux d'entraînement, la stabilité des artefacts JSON, la cohérence des métadonnées d'export et la fiabilité du modèle final. La suite complète passe (274 réussis, 3 ignorés) : la relecture RSD16 est validée, la seule action restante étant la régénération du PDF pour le compteur de tests.
+Les sections 8 et 9 du rapport et la copie finale du PDF ne nécessitent aucune correction supplémentaire. Les six corrections apportées renforcent la traçabilité des journaux d'entraînement, la stabilité des artefacts JSON, la cohérence des métadonnées d'export et la fiabilité du modèle final. La suite complète passe (275 réussis, 3 ignorés) : la relecture RSD16 est validée, la seule action restante étant la régénération du PDF pour le compteur de tests.
+
+## Suivi après validation
+
+- **PR #43 mergée** dans `main` le 1er décembre 2026 ; commit de fusion `b03bf9c`.
+- Ajout d'un vérificateur reproductible des compteurs de tests (`docs/rapport/check_test_count.py`) et de son test de non-régression (`tests/test_report_test_count.py`) : le rapport, le README et la collecte pytest ne peuvent plus diverger silencieusement.
+- Ajout d'un workflow GitHub Actions (`.github/workflows/ci.yml`) qui exécute la suite de tests, la vérification des sections 8/9 et le contrôle des compteurs à chaque push et chaque PR.
+- Total final : **278 tests collectés, 275 réussis, 3 ignorés**.
