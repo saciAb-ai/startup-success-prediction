@@ -77,27 +77,53 @@ def types_table(frame: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def parse_iso_dates(raw: pd.Series) -> pd.DataFrame:
+    """Lit des dates « AAAA-MM-JJ » sans dépendre de la version de pandas.
+
+    pandas 2 ne représente que les dates comprises entre 1677 et 2262 : une date
+    aberrante mais bien écrite (« 1015-01-30 ») y devient illisible, alors que
+    pandas 3 la lit. Pour que les contrôles soient identiques partout, l'année
+    est lue dans le texte et le mois/jour est validé sur une année neutre (2000,
+    bissextile). Colonnes : ``readable`` (bool), ``year`` (Int64), ``key`` (texte
+    AAAA-MM-JJ comparable dans l'ordre chronologique, ou NA).
+    """
+    text = raw.astype("object").where(raw.notna(), None)
+    text = text.map(lambda value: value.strip() if isinstance(value, str) else value)
+    pattern = text.map(lambda value: isinstance(value, str) and len(value) == 10
+                       and value[4] == "-" and value[7] == "-" and value.replace("-", "").isdigit())
+    month_day = pd.to_datetime("2000" + text.where(pattern, "").astype(str).str[4:], errors="coerce", format="%Y-%m-%d")
+    readable = pattern & month_day.notna()
+    year = pd.Series(pd.NA, index=raw.index, dtype="Int64")
+    year[readable] = text[readable].str[:4].astype(int)
+    key = text.where(readable, None)
+    return pd.DataFrame({"readable": readable.astype(bool), "year": year, "key": key})
+
+
 def date_checks(frame: pd.DataFrame, min_year: int = 1900, max_year: int = 2026) -> pd.DataFrame:
-    """Dates illisibles, hors plage et incohérentes entre elles."""
+    """Dates illisibles, hors plage et incohérentes entre elles (identique sous pandas 2 et 3)."""
     rows = []
     parsed = {}
     for column in DATE_COLUMNS:
         if column not in frame.columns:
             continue
         raw = frame[column]
-        dates = pd.to_datetime(raw, errors="coerce", format="%Y-%m-%d")
+        dates = parse_iso_dates(raw)
         parsed[column] = dates
         filled = raw.notna()
-        rows.append((f"{column} : renseignée mais illisible", int((filled & dates.isna()).sum())))
-        years = dates.dt.year
+        rows.append((f"{column} : renseignée mais illisible", int((filled & ~dates["readable"]).sum())))
+        years = dates["year"]
         rows.append((f"{column} : année hors [{min_year} ; {max_year}]",
-                     int(((years < min_year) | (years > max_year)).sum())))
+                     int(((years < min_year) | (years > max_year)).fillna(False).sum())))
+
+    def before(later: str, earlier: str) -> int:
+        a, b = parsed[later]["key"], parsed[earlier]["key"]
+        both = a.notna() & b.notna()
+        return int((a[both] < b[both]).sum())  # AAAA-MM-JJ : l'ordre du texte est l'ordre chronologique
+
     if {"first_funding_at", "last_funding_at"} <= parsed.keys():
-        rows.append(("Dernier financement avant le premier",
-                     int((parsed["last_funding_at"] < parsed["first_funding_at"]).sum())))
+        rows.append(("Dernier financement avant le premier", before("last_funding_at", "first_funding_at")))
     if {"founded_at", "first_funding_at"} <= parsed.keys():
-        rows.append(("Premier financement avant la création",
-                     int((parsed["first_funding_at"] < parsed["founded_at"]).sum())))
+        rows.append(("Premier financement avant la création", before("first_funding_at", "founded_at")))
     table = pd.DataFrame(rows, columns=["contrôle", "lignes"])
     table["part_%"] = 100 * table["lignes"] / max(len(frame), 1)
     return table
