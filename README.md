@@ -104,6 +104,7 @@ Le contrat d'intégration est décrit dans [`docs/app_integration.md`](docs/app_
 ```bash
 python -m pytest -q                                   # 278 tests (275 réussis, 3 ignorés)
 python docs/rapport/check_sections_8_9.py             # cohérence des sections 8 et 9 du rapport
+python docs/rapport/check_test_count.py               # compteurs de tests README/LaTeX à jour
 python src/train_classical.py                         # Zero-R, KNN, arbre, Naive Bayes
 python src/train_advanced.py --run --output reports/advanced_models_results.json
 python src/train_ensemble.py                          # XGBoost, AdaBoost
